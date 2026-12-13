@@ -35,7 +35,8 @@ public class TunnelTest {
   }
  }
  @Test public void consentBlockAndRestart()throws Exception{
-  Assume.assumeTrue("true".equals(InstrumentationRegistry.getArguments().getString("disposable"))&&Build.MODEL.contains("sdk"));
+  Assume.assumeTrue("true".equals(InstrumentationRegistry.getArguments().getString("disposable")));
+  assertTrue(Build.HARDWARE+" / "+Build.MODEL,Build.HARDWARE.contains("ranchu")||Build.HARDWARE.contains("goldfish"));
   var runner=InstrumentationRegistry.getInstrumentation();Context context=runner.getTargetContext();
   Main main=(Main)runner.startActivitySync(new Intent(context,Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
   try{
@@ -43,6 +44,7 @@ public class TunnelTest {
    runner.runOnMainSync(main::authorize);
    if(ask){
     var ui=runner.getUiAutomation();
+    var settings=ui.getServiceInfo();settings.flags|=android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;ui.setServiceInfo(settings);
     waitFor(()->{
      var root=ui.getRootInActiveWindow();
      if(root==null||!"com.android.vpndialogs".contentEquals(root.getPackageName()))return false;
@@ -58,6 +60,7 @@ public class TunnelTest {
     assertArrayEquals("TCP "+ip,new Dns(q).error(3),tcp(ip,q));
    }
    assertTrue(Guard.blocked.get()>=4);
+   byte[] permitted=query("example.org");byte[] reply=udp("192.0.2.2",permitted);assertTrue(new Dns(permitted).valid(reply));assertEquals("Allowed DNS result",0,reply[3]&15);assertTrue(Dns.u(reply,6)>0);
    context.stopService(new Intent(context,Guard.class));waitFor(()->Guard.since==0,"stop");
    runner.runOnMainSync(main::authorize);waitFor(()->Guard.since!=0,"restart");
   }finally{context.stopService(new Intent(context,Guard.class));runner.runOnMainSync(main::finish);}

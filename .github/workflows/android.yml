@@ -15,11 +15,14 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: "platform-tools platforms;android-36 build-tools;36.0.0"
-      - run: ./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest
+      - run: ./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest bundleRelease runtimeInventory
+      - run: python3 tools/audit.py
       - uses: actions/upload-artifact@v6
         with:
           name: benx-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/bundle/release/app-release.aab
   device:
     runs-on: ubuntu-latest
     timeout-minutes: 18
@@ -40,3 +43,11 @@ jobs:
           api-level: 34
           arch: x86_64
           script: ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.disposable=true
+      - name: Confirm VPN integration ran
+        run: |
+          python - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET
+          tests = [test for path in pathlib.Path("app/build/outputs/androidTest-results").rglob("*.xml") for test in ET.parse(path).iter("testcase")]
+          assert any(t.get("name") == "consentBlockAndRestart" and t.find("skipped") is None for t in tests), "Missing tunnel coverage"
+          print(len(tests), "instrumentation cases")
+          PY

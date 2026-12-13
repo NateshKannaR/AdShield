@@ -98,6 +98,8 @@ final class Dns {
     if (b[0] == 0x45 && b[9] == 17 && (u(b, 6) & 0x3fff) == 0 && u(b, 2) == b.length) h = 20;
     else if ((b[0] & 240) == 96 && b.length >= 48 && b[6] == 17 && u(b, 4) == b.length - 40) h = 40;
     else return -1;
+    if(h==20&&sum(b,0,20,0)!=65535)return -1;
+    if((h==40||u(b,h+6)!=0)&&sum(b,h==20?12:8,b.length,17+b.length-h)!=65535)return -1;
     return u(b, h + 2) == 53 && u(b, h + 4) == b.length - h ? h : -1;
   }
 

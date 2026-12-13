@@ -38,13 +38,15 @@ public class Main extends Activity {
   TextView stats;
   int page;
   WebView web;
+  final Set<String> browserAllowed=ConcurrentHashMap.newKeySet();
+  boolean scripts;
   Orbit orbit;
   boolean busy;
   Studio studio;
   Pulse pulse;
   TextView focus, clock;
   String ruleInitial="",search="";
-  int offset;
+  int offset;SeekBar timeline;
   boolean playing;
   final Runnable playback=new Runnable(){public void run(){
    if(playing&&orbit!=null&&offset>0){scrub(offset-1);handler.postDelayed(this,550);}else playing=false;
@@ -183,7 +185,7 @@ public class Main extends Activity {
     clearWeb();
     page = id;pulse=null;offset=0;playing=false;handler.removeCallbacks(playback);search="";
     stats = null;
-    orbit = null;
+    orbit = null;focus=null;clock=null;timeline=null;
     setContentView(R.layout.page);
     root = findViewById(R.id.content);
     if(android.animation.ValueAnimator.areAnimatorsEnabled())root.setAlpha(.65f);root.animate().alpha(1).setDuration(180).start();
@@ -262,7 +264,7 @@ public class Main extends Activity {
           focus=label("Tap a destination for its rule",15,MINT);
           orbit.inspect=e->{focus.setText(e.host+" • "+e.result+"\n"+e.detail);focus.setOnClickListener(v->recover(e));};
           clock=label("Live • newest first",14,BLUE);
-          SeekBar bar=new SeekBar(this);bar.setMax(149);bar.setContentDescription("Events back from newest");root.addView(bar);
+          SeekBar bar=new SeekBar(this);timeline=bar;bar.setMax(149);bar.setContentDescription("Events back from newest");root.addView(bar);
           bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
            public void onProgressChanged(SeekBar b,int value,boolean user){if(user)scrub(value);}
            public void onStartTrackingTouch(SeekBar b){playing=false;}
@@ -468,7 +470,7 @@ public class Main extends Activity {
  }
  void scrub(int n){
   if(orbit==null||orbit.rows.isEmpty())return;
-  offset=Math.min(n,orbit.rows.size()-1);orbit.cursor=offset;
+  offset=Math.min(n,orbit.rows.size()-1);orbit.cursor=offset;timeline.setProgress(offset);
   clock.setText(offset==0?"Live":DateFormat.getDateTimeInstance().format(new Date(orbit.rows.get(offset).time)));
   orbit.invalidate();
  }
@@ -510,14 +512,16 @@ public class Main extends Activity {
  }
  void events(){
   busy=true;LinearLayout target=root;int id=page;
+  Map<Long,History.Event> previous=new HashMap<>();
+  if(orbit!=null)for(History.Event event:orbit.rows)previous.put(event.id,event);
   io.execute(()->{
     History.clean(this);History.Events dao=History.get(this);
     List<History.Event> rows=dao.recent();
     List<History.Summary> report=id==6?dao.report(System.currentTimeMillis()-604800000L):List.of();
-    rows.removeIf(e->{try{e.host=Vault.open(e.host);e.detail=e.detail==null?"Legacy event":Vault.open(e.detail);return false;}catch(Exception unavailable){return true;}});
+    rows.removeIf(e->{History.Event old=previous.get(e.id);if(old!=null){e.host=old.host;e.detail=old.detail;return false;}try{e.host=Vault.open(e.host);e.detail=e.detail==null?"Legacy event":Vault.open(e.detail);return false;}catch(Exception unavailable){return true;}});
     runOnUiThread(()->{
      busy=false;if(root!=target||isDestroyed())return;
-     if(orbit!=null){if(offset==0&&!playing){orbit.rows=rows;orbit.invalidate();}return;}
+     if(orbit!=null){if(offset==0&&!playing){orbit.rows=rows;timeline.setMax(Math.max(0,rows.size()-1));orbit.invalidate();}return;}
      if(id==6){
       label("Last 7 days • retained events only",18,MINT);
       for(History.Summary s:report)note(s.result+"   /   "+s.count);
@@ -551,8 +555,8 @@ public class Main extends Activity {
   boolean safe(String url) {
     try {
       Uri u = Uri.parse(url);
-      return "https".equals(u.getScheme())
-          && "Allowed".equals(Lists.verdict(prefs, Dns.normalize(u.getHost())));
+      String h=Dns.normalize(u.getHost());
+      return "https".equals(u.getScheme())&&u.getUserInfo()==null&&(browserAllowed.contains(h)||"Allowed".equals(Lists.verdict(prefs,h)));
     } catch (Exception e) {
       return false;
     }
@@ -560,7 +564,7 @@ public class Main extends Activity {
 
   void browser() {
     note(
-        "HTTPS only • Site scripts and cookies disabled. Cosmetic filtering applies here only."
+        "HTTPS only • Cookies blocked. Optional scripts enable cosmetic filters and site code."
             + " Leaving clears browser data.");
     EditText url = new EditText(this);
     url.setHint("https://example.org");
@@ -568,6 +572,13 @@ public class Main extends Activity {
     web = new WebView(this);
     CookieManager.getInstance().setAcceptCookie(false);
     WebSettings s = web.getSettings();
+    s.setSupportMultipleWindows(true);
+    s.setJavaScriptCanOpenWindowsAutomatically(false);
+    web.setWebChromeClient(new WebChromeClient(){
+      public boolean onCreateWindow(WebView view,boolean dialog,boolean gesture,Message result){return false;}
+    });
+    CheckBox js=new CheckBox(this);js.setText("Enable site scripts and element hiding for this session");js.setMinHeight(dp(52));root.addView(js);
+    js.setOnCheckedChangeListener((v,on)->{scripts=on;s.setJavaScriptEnabled(on);web.reload();});
     s.setAllowFileAccess(false);
     s.setAllowContentAccess(false);
     s.setCacheMode(WebSettings.LOAD_NO_CACHE);
@@ -585,8 +596,9 @@ public class Main extends Activity {
           }
 
           public void onPageFinished(WebView v, String u) {
+            if(v!=web||!scripts||!safe(u))return;
             v.evaluateJavascript(
-                "document.querySelectorAll('.advertisement,ins.adsbygoogle,[id^=ad-slot]').forEach(e=>e.remove())",
+                "(()=>{const s=document.createElement('style');s.textContent='.advertisement,ins.adsbygoogle,[id^=ad-slot],.ad-banner,[data-ad-slot]{display:none!important}';document.head?.appendChild(s)})()",
                 null);
           }
         });
@@ -598,13 +610,20 @@ public class Main extends Activity {
           if (safe(u) && !Lists.base.isEmpty()) web.loadUrl(u);
           else toast("Blocked, invalid, or list loading");
         });
+    button("Trust entered host in browser",()->{
+      try{
+       String value=url.getText().toString().trim();
+       String h=Dns.normalize(Uri.parse(value.contains("://")?value:"https://"+value).getHost());
+       studio.confirm("Skip browser domain blocking for "+h+" until you leave? VPN policy still applies.",()->browserAllowed.add(h));
+      }catch(Exception e){toast("Enter a valid hostname");}
+    });
     button("Clear session", () -> show(7));
     root.addView(web, -1, dp(560));
   }
 
   void clearWeb() {
     if (web == null) return;
-    web.stopLoading();
+    scripts=false;browserAllowed.clear();web.stopLoading();
     web.clearHistory();
     web.clearCache(true);
     CookieManager.getInstance().removeAllCookies(null);

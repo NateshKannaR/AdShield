@@ -27,3 +27,14 @@ dependencies {
  testImplementation 'junit:junit:4.13.2'
  androidTestImplementation 'androidx.test:runner:1.6.2'
 }
+
+// Emit the resolved runtime graph, including transitive artifacts, for OSV.
+tasks.register('runtimeInventory') {
+ doLast {
+  def modules = configurations.releaseRuntimeClasspath.resolvedConfiguration.resolvedArtifacts
+      .collect { it.moduleVersion.id.toString() }.unique().sort()
+  def inventory = layout.buildDirectory.file("reports/runtime.txt").get().asFile
+  inventory.parentFile.mkdirs()
+  inventory.text = modules.join("\n")
+ }
+}

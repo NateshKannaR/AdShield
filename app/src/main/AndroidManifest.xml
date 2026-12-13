@@ -6,7 +6,7 @@
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED"/>
  <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
- <application android:enableOnBackInvokedCallback="false" android:theme="@style/Shield" android:label="BenX AdShield" android:allowBackup="false" android:usesCleartextTraffic="false">
+ <application android:icon="@drawable/mark" android:enableOnBackInvokedCallback="false" android:theme="@style/Shield" android:label="BenX AdShield" android:allowBackup="false" android:usesCleartextTraffic="false">
  <activity android:name=".Main" android:exported="true">
  <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
  </activity>

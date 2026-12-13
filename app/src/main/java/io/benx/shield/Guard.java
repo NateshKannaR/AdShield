@@ -135,8 +135,8 @@ public class Guard extends VpnService {
   void answer(Dns d,Consumer<byte[]> send) {
     SharedPreferences p = Lists.prefs(this);
     Policy decision=SystemClock.elapsedRealtime()<pause?new Policy("Allowed","Paused",""):Policy.decide(p,d.host);String result=decision.result();
-    byte[] data=d.error(3);
-    if (result.equals("Allowed")) {
+    byte[] data;
+    if (decision.permitted()) {
       try {
         data = resolver.resolve(d, network, p.getBoolean("tls", false));
         if (closed) return;
@@ -149,9 +149,9 @@ public class Guard extends VpnService {
         errors.incrementAndGet();
         data = d.error(2);
       }
-    }
+    }else data=d.error(3);
     if(!decision.permitted()){
-      data=d.error(3);
+      if((data[3]&15)!=3||data.length!=d.end)data=d.error(3);
       blocked.incrementAndGet();
       if (result.equals("Ad")) ads.incrementAndGet();
       if (result.equals("Tracker")) track.incrementAndGet();
