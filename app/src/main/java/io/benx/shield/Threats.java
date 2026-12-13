@@ -11,7 +11,7 @@ import javax.net.ssl.HttpsURLConnection;
 
 final class Threats {
   static volatile Set<String> hosts = Collections.emptySet();
-  static volatile Set<String> light=Set.of();
+  static volatile Set<String> light = Set.of();
   static final int LIMIT = 6000000;
   static final String URL_TEXT =
       "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/tif.mini.txt";
@@ -39,18 +39,24 @@ final class Threats {
     return next;
   }
 
-  static AtomicFile file(Context c,String id) {
+  static AtomicFile file(Context c, String id) {
     return new AtomicFile(new File(c.getFilesDir(), id));
   }
 
   static synchronized void load(Context c) {
-    for(String key:List.of("light","threats")){
-      if(!(key.equals("light")?light:hosts).isEmpty())continue;
-      try{Set<String> parsed=parse(Lists.read(file(c,key).openRead(),LIMIT));if(key.equals("light"))light=parsed;else hosts=parsed;}catch(IOException ignored){}
+    for (String key : List.of("light", "threats")) {
+      if (!(key.equals("light") ? light : hosts).isEmpty()) continue;
+      try {
+        Set<String> parsed = parse(Lists.read(file(c, key).openRead(), LIMIT));
+        if (key.equals("light")) light = parsed;
+        else hosts = parsed;
+      } catch (IOException ignored) {
+      }
     }
   }
-  static void refresh(Context c,String id)throws IOException{
-    String url=id.equals("light")?URL_TEXT.replace("tif.mini","light"):URL_TEXT;
+
+  static void refresh(Context c, String id) throws IOException {
+    String url = id.equals("light") ? URL_TEXT.replace("tif.mini", "light") : URL_TEXT;
     HttpsURLConnection conn = (HttpsURLConnection) new URL(url).openConnection();
     conn.setInstanceFollowRedirects(false);
     conn.setConnectTimeout(8000);
@@ -64,7 +70,7 @@ final class Threats {
     }
     Set<String> next = parse(bytes);
     synchronized (Threats.class) {
-      AtomicFile f = file(c,id);
+      AtomicFile f = file(c, id);
       FileOutputStream out = f.startWrite();
       try {
         out.write(bytes);
@@ -73,7 +79,8 @@ final class Threats {
         f.failWrite(out);
         throw e;
       }
-      if(id.equals("light"))light=next;else hosts=next;
+      if (id.equals("light")) light = next;
+      else hosts = next;
     }
   }
 }

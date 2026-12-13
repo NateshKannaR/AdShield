@@ -3,12 +3,12 @@ package io.benx.shield;
 import android.content.Context;
 import android.graphics.*;
 import android.view.*;
-import android.widget.Toast;
 import java.util.*;
 
 class Orbit extends View {
   List<History.Event> rows = List.of();
-  int cursor;java.util.function.Consumer<History.Event> inspect;
+  int cursor;
+  java.util.function.Consumer<History.Event> inspect;
   String filter = "";
   final boolean flat;
   float angle, zoom = 1, last;
@@ -37,7 +37,8 @@ class Orbit extends View {
     float x = getWidth() / 2f, y = getHeight() / 2f, r = Math.min(x, y) * .81f * zoom;
     float time = flat ? 0 : android.os.SystemClock.uptimeMillis() % 60000 / 60000f;
     Set<String> seen = new HashSet<>();
-    for(int index=cursor;index<rows.size();index++){History.Event e=rows.get(index);
+    for (int index = cursor; index < rows.size(); index++) {
+      History.Event e = rows.get(index);
       if (!e.host.contains(filter) || !seen.add(e.host)) continue;
       int i = seen.size();
       double a = i * 2.4 + angle + time * Math.PI * 2;
@@ -49,7 +50,7 @@ class Orbit extends View {
           dy = r * (flat ? (float) Math.sin(a) : height) * size;
       int color =
           switch (e.result) {
-            case "Threat","Ad" -> 0xffff5469;
+            case "Threat", "Ad" -> 0xffff5469;
             case "Tracker" -> 0xffffab46;
             case "Allowed" -> Main.MINT;
             default -> Main.BLUE;
@@ -75,7 +76,8 @@ class Orbit extends View {
       paint.setColor(Main.MINT);
       c.drawText("No matching events", x, y + 95, paint);
     }
-    if (!flat && !nodes.isEmpty() && getWindowVisibility()==VISIBLE && isShown()) postInvalidateDelayed(50);
+    if (!flat && !nodes.isEmpty() && getWindowVisibility() == VISIBLE && isShown())
+      postInvalidateDelayed(50);
   }
 
   public boolean onTouchEvent(MotionEvent e) {
@@ -89,7 +91,7 @@ class Orbit extends View {
     if (e.getAction() == MotionEvent.ACTION_UP)
       for (var n : nodes.entrySet()) {
         if (Math.hypot(last - n.getKey().x, e.getY() - n.getKey().y) < 55) {
-          if(inspect!=null)inspect.accept(n.getValue());
+          if (inspect != null) inspect.accept(n.getValue());
           break;
         }
       }

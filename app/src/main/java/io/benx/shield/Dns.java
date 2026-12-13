@@ -26,18 +26,12 @@ final class Dns {
   }
 
   static boolean matches(Set<String> rules, String host) {
-    if (rules.contains("=" + host)) return true;
-    while (true) {
-      if (rules.contains(host)) return true;
-      int i = host.indexOf('.');
-      if (i < 0) return false;
-      host = host.substring(i + 1);
-    }
+    return Policy.match(rules, host) != null;
   }
 
   final byte[] q;
   final String host;
-  final int end,udp;
+  final int end, udp;
 
   Dns(byte[] query) {
     q = query;
@@ -60,8 +54,11 @@ final class Dns {
     end = p + 5;
     if (end > q.length || u(q, p + 3) != 1) throw new IllegalArgumentException();
     host = normalize(name.toString());
-    Wire w=new Wire(q);w.pos=end;w.records(0);
-    Wire.check(u(q,10)==(w.opt?1:0));udp=w.udp;
+    Wire w = new Wire(q);
+    w.pos = end;
+    w.records(0);
+    Wire.check(u(q, 10) == (w.opt ? 1 : 0));
+    udp = w.udp;
   }
 
   byte[] error(int code) {
@@ -70,7 +67,13 @@ final class Dns {
     put(r, 10, 0);
     return r;
   }
-  byte[] fit(byte[] data){if(data.length<=udp)return data;byte[] r=error(data[3]&15);r[2]|=2;return r;}
+
+  byte[] fit(byte[] data) {
+    if (data.length <= udp) return data;
+    byte[] r = error(data[3] & 15);
+    r[2] |= 2;
+    return r;
+  }
 
   boolean sameQuestion(byte[] r) {
     for (int i = 12; i < end; i++) if (q[i] != r[i]) return false;
@@ -78,11 +81,25 @@ final class Dns {
   }
 
   boolean valid(byte[] r) {
-    if(r.length<end||u(q,0)!=u(r,0)||(r[2]&0xf8)!=128||u(r,4)!=1||!sameQuestion(r))return false;
-    try{Wire.parse(r,0).chain(host);return true;}catch(IllegalArgumentException e){return false;}
+    if (r.length < end
+        || u(q, 0) != u(r, 0)
+        || (r[2] & 0xf8) != 128
+        || u(r, 4) != 1
+        || !sameQuestion(r)) return false;
+    try {
+      Wire.parse(r, 0).chain(host);
+      return true;
+    } catch (IllegalArgumentException e) {
+      return false;
+    }
   }
-  static int age(byte[] r,int seconds){
-    try{return Wire.parse(r,seconds).ttl;}catch(IllegalArgumentException e){return 0;}
+
+  static int age(byte[] r, int seconds) {
+    try {
+      return Wire.parse(r, seconds).ttl;
+    } catch (IllegalArgumentException e) {
+      return 0;
+    }
   }
 
   static int sum(byte[] b, int start, int end, int s) {
@@ -98,8 +115,9 @@ final class Dns {
     if (b[0] == 0x45 && b[9] == 17 && (u(b, 6) & 0x3fff) == 0 && u(b, 2) == b.length) h = 20;
     else if ((b[0] & 240) == 96 && b.length >= 48 && b[6] == 17 && u(b, 4) == b.length - 40) h = 40;
     else return -1;
-    if(h==20&&sum(b,0,20,0)!=65535)return -1;
-    if((h==40||u(b,h+6)!=0)&&sum(b,h==20?12:8,b.length,17+b.length-h)!=65535)return -1;
+    if (h == 20 && sum(b, 0, 20, 0) != 65535) return -1;
+    if ((h == 40 || u(b, h + 6) != 0)
+        && sum(b, h == 20 ? 12 : 8, b.length, 17 + b.length - h) != 65535) return -1;
     return u(b, h + 2) == 53 && u(b, h + 4) == b.length - h ? h : -1;
   }
 

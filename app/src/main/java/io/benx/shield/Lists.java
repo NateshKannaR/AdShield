@@ -26,7 +26,13 @@ public class Lists extends Worker {
           "doubleclick.net",
           "googlesyndication.com",
           "googleadservices.com",
-          "admob.com","applovin.com","applvn.com","ads.unity3d.com","ironsrc.com","vungle.com","inmobi.com",
+          "admob.com",
+          "applovin.com",
+          "applvn.com",
+          "ads.unity3d.com",
+          "ironsrc.com",
+          "vungle.com",
+          "inmobi.com",
           "unityads.unity3d.com");
 
   static SharedPreferences prefs(Context c) {
@@ -34,7 +40,7 @@ public class Lists extends Worker {
   }
 
   static String verdict(SharedPreferences p, String h) {
-    return Policy.decide(p,h).result();
+    return Policy.decide(p, h).result();
   }
 
   static Set<String> parse(byte[] bytes) throws IOException {
@@ -89,45 +95,48 @@ public class Lists extends Worker {
     super(c, p);
   }
 
-  void refreshAway()throws IOException {
-      HttpsURLConnection conn =
-          (HttpsURLConnection) new URL("https://adaway.org/hosts.txt").openConnection();
-      conn.setInstanceFollowRedirects(false);
-      conn.setConnectTimeout(8000);
-      conn.setReadTimeout(15000);
-      byte[] data;
-      try {
-        if (conn.getResponseCode() != 200) throw new IOException();
-        data = read(conn.getInputStream(), 2000000);
-      } finally {
-        conn.disconnect();
-      }
-      parse(data);
-      synchronized (Lists.class) {
-        AtomicFile f = file(getApplicationContext());
-        FileOutputStream out = f.startWrite();
-        try {
-          out.write(data);
-          f.finishWrite(out);
-        } catch (IOException e) {
-          f.failWrite(out);
-          throw e;
-        }
-        install(data);
-      }
-  }
-  public Result doWork(){
-   SharedPreferences p=prefs(getApplicationContext());
-   boolean failed=false;
-   for(String id:List.of("away","threats","light")){
-    if(!Policy.enabled(p,id))continue;
-    try{
-     if(id.equals("away"))refreshAway();else Threats.refresh(getApplicationContext(),id);
-     p.edit().putLong(id+"Updated",System.currentTimeMillis()).remove(id+"Error").apply();
-    }catch(Exception e){
-     failed=true;p.edit().putString(id+"Error",e.getClass().getSimpleName()).apply();
+  void refreshAway() throws IOException {
+    HttpsURLConnection conn =
+        (HttpsURLConnection) new URL("https://adaway.org/hosts.txt").openConnection();
+    conn.setInstanceFollowRedirects(false);
+    conn.setConnectTimeout(8000);
+    conn.setReadTimeout(15000);
+    byte[] data;
+    try {
+      if (conn.getResponseCode() != 200) throw new IOException();
+      data = read(conn.getInputStream(), 2000000);
+    } finally {
+      conn.disconnect();
     }
-   }
-   return failed?Result.failure():Result.success();
+    parse(data);
+    synchronized (Lists.class) {
+      AtomicFile f = file(getApplicationContext());
+      FileOutputStream out = f.startWrite();
+      try {
+        out.write(data);
+        f.finishWrite(out);
+      } catch (IOException e) {
+        f.failWrite(out);
+        throw e;
+      }
+      install(data);
+    }
+  }
+
+  public Result doWork() {
+    SharedPreferences p = prefs(getApplicationContext());
+    boolean failed = false;
+    for (String id : List.of("away", "threats", "light")) {
+      if (!Policy.enabled(p, id)) continue;
+      try {
+        if (id.equals("away")) refreshAway();
+        else Threats.refresh(getApplicationContext(), id);
+        p.edit().putLong(id + "Updated", System.currentTimeMillis()).remove(id + "Error").apply();
+      } catch (Exception e) {
+        failed = true;
+        p.edit().putString(id + "Error", e.getClass().getSimpleName()).apply();
+      }
+    }
+    return failed ? Result.failure() : Result.success();
   }
 }
