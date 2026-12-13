@@ -1,0 +1,8 @@
+<resources>
+<style name="Shield" parent="Theme.Material3.Dark.NoActionBar">
+<item name="android:windowBackground">#05090E</item>
+<item name="colorPrimary">#55F1BC</item>
+<item name="colorOnPrimary">#002A21</item>
+<item name="colorSecondary">#67AFFF</item>
+</style>
+</resources>
