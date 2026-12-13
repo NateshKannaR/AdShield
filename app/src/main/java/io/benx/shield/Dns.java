@@ -37,7 +37,7 @@ final class Dns {
 
   final byte[] q;
   final String host;
-  final int end;
+  final int end,udp;
 
   Dns(byte[] query) {
     q = query;
@@ -60,6 +60,8 @@ final class Dns {
     end = p + 5;
     if (end > q.length || u(q, p + 3) != 1) throw new IllegalArgumentException();
     host = normalize(name.toString());
+    Wire w=new Wire(q);w.pos=end;w.records(0);
+    Wire.check(u(q,10)==(w.opt?1:0));udp=w.udp;
   }
 
   byte[] error(int code) {
@@ -68,6 +70,7 @@ final class Dns {
     put(r, 10, 0);
     return r;
   }
+  byte[] fit(byte[] data){if(data.length<=udp)return data;byte[] r=error(data[3]&15);r[2]|=2;return r;}
 
   boolean sameQuestion(byte[] r) {
     for (int i = 12; i < end; i++) if (q[i] != r[i]) return false;
@@ -75,42 +78,11 @@ final class Dns {
   }
 
   boolean valid(byte[] r) {
-    return r.length >= end
-        && u(q, 0) == u(r, 0)
-        && (r[2] & 128) != 0
-        && u(r, 4) == 1
-        && sameQuestion(r);
+    if(r.length<end||u(q,0)!=u(r,0)||(r[2]&0xf8)!=128||u(r,4)!=1||!sameQuestion(r))return false;
+    try{Wire.parse(r,0).chain(host);return true;}catch(IllegalArgumentException e){return false;}
   }
-
-  // Cache only simple positive answers. Age every RR before reuse.
-  static int age(byte[] r, int seconds) {
-    try {
-      if ((u(r, 2) & 0x20f) != 0 || u(r, 6) == 0 || u(r, 8) + u(r, 10) != 0) return 0;
-      int p = 12, min = 300;
-      for (int i = 0; i <= u(r, 6); i++) {
-        while (true) {
-          int n = r[p++] & 255;
-          if (n == 0) break;
-          if (n >= 192) {
-            p++;
-            break;
-          }
-          if (n > 63) return 0;
-          p += n;
-        }
-        p += 4;
-        if (i == 0) continue;
-        if (u(r, p) != 0) return 0;
-        int ttl = u(r, p + 2) - seconds;
-        if (ttl <= 0) return 0;
-        min = Math.min(min, ttl);
-        put(r, p + 2, ttl);
-        p += 6 + u(r, p + 4);
-      }
-      return p == r.length ? min : 0;
-    } catch (IndexOutOfBoundsException e) {
-      return 0;
-    }
+  static int age(byte[] r,int seconds){
+    try{return Wire.parse(r,seconds).ttl;}catch(IllegalArgumentException e){return 0;}
   }
 
   static int sum(byte[] b, int start, int end, int s) {

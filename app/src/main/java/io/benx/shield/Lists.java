@@ -26,7 +26,7 @@ public class Lists extends Worker {
           "doubleclick.net",
           "googlesyndication.com",
           "googleadservices.com",
-          "admob.com",
+          "admob.com","applovin.com","applvn.com","ads.unity3d.com","ironsrc.com","vungle.com","inmobi.com",
           "unityads.unity3d.com");
 
   static SharedPreferences prefs(Context c) {
@@ -34,12 +34,7 @@ public class Lists extends Worker {
   }
 
   static String verdict(SharedPreferences p, String h) {
-    if (Dns.matches(p.getStringSet("allow", Set.of()), h)) return "Allowed";
-    if (Dns.matches(p.getStringSet("deny", Set.of()), h)) return "Custom";
-    if (p.getBoolean("threats", false) && Dns.matches(Threats.hosts, h)) return "Threat";
-    if (Dns.matches(trackers, h)) return "Tracker";
-    if (Dns.matches(ads, h)) return "Ad";
-    return Dns.matches(base, h) ? "Hosts" : "Allowed";
+    return Policy.decide(p,h).result();
   }
 
   static Set<String> parse(byte[] bytes) throws IOException {
@@ -94,8 +89,7 @@ public class Lists extends Worker {
     super(c, p);
   }
 
-  public Result doWork() {
-    try {
+  void refreshAway()throws IOException {
       HttpsURLConnection conn =
           (HttpsURLConnection) new URL("https://adaway.org/hosts.txt").openConnection();
       conn.setInstanceFollowRedirects(false);
@@ -121,11 +115,19 @@ public class Lists extends Worker {
         }
         install(data);
       }
-      if (prefs(getApplicationContext()).getBoolean("threats", false))
-        Threats.refresh(getApplicationContext());
-      return Result.success();
-    } catch (Exception e) {
-      return Result.failure();
+  }
+  public Result doWork(){
+   SharedPreferences p=prefs(getApplicationContext());
+   boolean failed=false;
+   for(String id:List.of("away","threats","light")){
+    if(!Policy.enabled(p,id))continue;
+    try{
+     if(id.equals("away"))refreshAway();else Threats.refresh(getApplicationContext(),id);
+     p.edit().putLong(id+"Updated",System.currentTimeMillis()).remove(id+"Error").apply();
+    }catch(Exception e){
+     failed=true;p.edit().putString(id+"Error",e.getClass().getSimpleName()).apply();
     }
+   }
+   return failed?Result.failure():Result.success();
   }
 }

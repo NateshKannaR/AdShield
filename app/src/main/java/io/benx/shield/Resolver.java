@@ -24,9 +24,12 @@ final class Resolver {
             }
           });
 
+  volatile int timeout=2600;
+  static volatile String last="No samples";
   byte[] resolve(Dns d, Network net, boolean tls) throws IOException {
     if (net == null) throw new IOException();
-    String key =
+    Provider provider=Provider.selected(Lists.prefs(vpn));
+    String key = provider.endpoint()+":" +
         net
             + "-"
             + tls
@@ -41,12 +44,22 @@ final class Resolver {
         return r;
       }
     }
-    byte[] answer = exchange(d, tls, () -> doh(net, d.q), () -> dot(net, d.q));
+    byte[] answer = request(provider,net,d,tls);
+    if(!net.equals(vpn.network))throw new IOException("Network changed");
     Guard.latency = SystemClock.elapsedRealtime() - start;
+    timeout=(int)Math.max(1400,Math.min(4500,Guard.latency*4+600));
     if (Dns.age(answer, 0) > 0) cache.put(key, new Entry(start, answer));
     return answer;
   }
 
+  byte[] request(Provider provider,Network net,Dns d,boolean tls)throws IOException{
+    if(provider.address()==null){
+     byte[] result=doh(net,d.q,provider);
+     if(!d.valid(result)||(result[2]&2)!=0)throw new IOException();
+     return result;
+    }
+    return exchange(d,tls,()->doh(net,d.q,provider),()->dot(net,d.q,provider));
+  }
   interface Transport {
     byte[] send() throws IOException;
   }
@@ -64,13 +77,13 @@ final class Resolver {
     return answer;
   }
 
-  byte[] doh(Network net, byte[] q) throws IOException {
+  byte[] doh(Network net, byte[] q,Provider provider) throws IOException {
     HttpsURLConnection c =
         (HttpsURLConnection)
-            net.openConnection(new URL("https://1.1.1.1/dns-query"), java.net.Proxy.NO_PROXY);
+            net.openConnection(new URL(provider.endpoint()), java.net.Proxy.NO_PROXY);
     try {
-      c.setConnectTimeout(2400);
-      c.setReadTimeout(3000);
+      c.setConnectTimeout(timeout);
+      c.setReadTimeout(timeout);
       c.setInstanceFollowRedirects(false);
       c.setRequestProperty("Content-Type", "application/dns-message");
       c.setRequestProperty("Accept", "application/dns-message");
@@ -82,22 +95,22 @@ final class Resolver {
       if (c.getResponseCode() != 200
           || !"application/dns-message".equalsIgnoreCase(c.getContentType()))
         throw new IOException();
-      return Lists.read(c.getInputStream(), 65535);
+      byte[] result=Lists.read(c.getInputStream(),65535);if(vpn!=null)last=provider.name()+" • HTTPS";return result;
     } finally {
       c.disconnect();
     }
   }
 
-  byte[] dot(Network net, byte[] q) throws IOException {
+  byte[] dot(Network net, byte[] q,Provider provider) throws IOException {
     try (Socket raw = new Socket()) {
-      if (!vpn.protect(raw)) throw new IOException();
+      if (vpn!=null&&!vpn.protect(raw)) throw new IOException();
       net.bindSocket(raw);
-      raw.connect(new InetSocketAddress("1.1.1.1", 853), 2400);
-      raw.setSoTimeout(3000);
+      raw.connect(new InetSocketAddress(provider.address(), 853), timeout);
+      raw.setSoTimeout(timeout);
       try (SSLSocket s =
           (SSLSocket)
               ((SSLSocketFactory) SSLSocketFactory.getDefault())
-                  .createSocket(raw, "one.one.one.one", 853, true)) {
+                  .createSocket(raw, provider.hostname(), 853, true)) {
         SSLParameters p = s.getSSLParameters();
         p.setEndpointIdentificationAlgorithm("HTTPS");
         s.setSSLParameters(p);
@@ -108,7 +121,7 @@ final class Resolver {
         out.flush();
         DataInputStream in = new DataInputStream(s.getInputStream());
         byte[] r = new byte[in.readUnsignedShort()];
-        in.readFully(r);
+        in.readFully(r);if(vpn!=null)last=provider.name()+" • TLS";
         return r;
       }
     }

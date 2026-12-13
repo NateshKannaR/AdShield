@@ -1,5 +1,6 @@
 package io.benx.shield;
 
+import java.util.function.Consumer;
 import android.app.*;
 import android.content.*;
 import android.net.*;
@@ -10,6 +11,9 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicLong;
 
 public class Guard extends VpnService {
+  final TcpDns tcp=new TcpDns();
+  static volatile String link="Offline";
+  static final AtomicLong unsupported=new AtomicLong();
   static volatile long since, latency = -1, pause;
   static volatile String status = "Off";
   static final AtomicLong total = new AtomicLong(),
@@ -29,13 +33,16 @@ public class Guard extends VpnService {
   final ConnectivityManager.NetworkCallback callback =
       new ConnectivityManager.NetworkCallback() {
         public void onAvailable(Network n) {
-          network = n;
+          network = n;link="Connecting";latency=-1;Resolver.last="No samples";
           resolver.cache.clear();
           if (!closed) setUnderlyingNetworks(new Network[] {n});
         }
 
+        public void onCapabilitiesChanged(Network n,NetworkCapabilities caps){
+          if(n.equals(network))link=caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)?"Portal • sign in":caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)?"Wi-Fi":caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)?"Mobile":"Connected";
+        }
         public void onLost(Network n) {
-          if (n.equals(network)) network = null;
+          if (n.equals(network)){network=null;link="Offline";resolver.cache.clear();}
         }
       };
 
@@ -90,7 +97,7 @@ public class Guard extends VpnService {
                     .build(),
                 callback);
         tun = Objects.requireNonNull(b.establish());
-        for (AtomicLong a : List.of(total, allowed, ads, track, errors, blocked)) a.set(0);
+        for (AtomicLong a : List.of(total, allowed, ads, track, errors, unsupported, blocked)) a.set(0);
         latency = -1;
         since = SystemClock.elapsedRealtime();
         status = "Active";
@@ -103,20 +110,14 @@ public class Guard extends VpnService {
           if (n < 0) throw new EOFException();
           byte[] packet = Arrays.copyOf(buf, n);
           int h = Dns.header(packet);
-          if (h < 0) continue;
-          Dns d;
-          try {
-            d = new Dns(Arrays.copyOfRange(packet, h + 8, n));
-          } catch (IllegalArgumentException e) {
+          if(h<0){
+            if(!tcp.receive(packet,SystemClock.elapsedRealtime(),r->write(r,out),this::dispatch))unsupported.incrementAndGet();
             continue;
           }
-          total.incrementAndGet();
-          try {
-            pool.execute(() -> answer(packet, h, d, out));
-          } catch (RejectedExecutionException e) {
-            errors.incrementAndGet();
-            send(packet, h, d.error(2), out);
-          }
+          try{
+           Dns d=new Dns(Arrays.copyOfRange(packet,h+8,n));
+           dispatch(d,data->write(Dns.reply(packet,h,d.fit(data)),out));
+          }catch(IllegalArgumentException e){unsupported.incrementAndGet();}
         }
       }
     } catch (Exception e) {
@@ -127,46 +128,44 @@ public class Guard extends VpnService {
     }
   }
 
-  void answer(byte[] packet, int h, Dns d, FileOutputStream out) {
+  void dispatch(Dns d,Consumer<byte[]> send){
+   total.incrementAndGet();
+   try{pool.execute(()->answer(d,send));}catch(RejectedExecutionException full){errors.incrementAndGet();send.accept(d.error(2));}
+  }
+  void answer(Dns d,Consumer<byte[]> send) {
     SharedPreferences p = Lists.prefs(this);
-    String result = SystemClock.elapsedRealtime() < pause ? "Allowed" : Lists.verdict(p, d.host);
-    byte[] data;
+    Policy decision=SystemClock.elapsedRealtime()<pause?new Policy("Allowed","Paused",""):Policy.decide(p,d.host);String result=decision.result();
+    byte[] data=d.error(3);
     if (result.equals("Allowed")) {
       try {
         data = resolver.resolve(d, network, p.getBoolean("tls", false));
         if (closed) return;
-        allowed.incrementAndGet();
+        decision=Policy.follow(p,decision,d,data);
+        result=decision.result();
+        if(decision.permitted())allowed.incrementAndGet();
       } catch (Exception e) {
         if (closed) return;
         result = "Failure";
         errors.incrementAndGet();
         data = d.error(2);
       }
-    } else {
+    }
+    if(!decision.permitted()){
+      data=d.error(3);
       blocked.incrementAndGet();
       if (result.equals("Ad")) ads.incrementAndGet();
       if (result.equals("Tracker")) track.incrementAndGet();
-      data = d.error(3);
     }
-    send(packet, h, data.length > 8192 - h - 8 ? d.error(2) : data, out);
+    send.accept(data);
     if (p.getBoolean("logging", false) && !closed) {
-      History.Event event = new History.Event();
-      try {
-        event.host = Vault.seal(d.host);
-      } catch (Exception unavailable) {
-        return;
-      }
-      event.result = result;
-      event.time = System.currentTimeMillis();
-      History.get(this).add(event);
-      History.clean(this);
+      History.record(this,d.host,result,result.equals("Failure")?"Encrypted DNS failed":decision.detail());
     }
   }
 
-  void send(byte[] packet, int h, byte[] data, FileOutputStream out) {
+  void write(byte[] packet,FileOutputStream out) {
     try {
       synchronized (out) {
-        if (!closed) out.write(Dns.reply(packet, h, data));
+        if (!closed) out.write(packet);
       }
     } catch (IOException e) {
       if (!closed) {
@@ -176,14 +175,14 @@ public class Guard extends VpnService {
     }
   }
 
-  public void onRevoke() {
+  public void onRevoke() {status="Consent withdrawn";closed=true;
     stopSelf();
   }
 
   public synchronized void onDestroy() {
     closed = true;
     since = pause = 0;
-    if (!status.contains("failed")) status = "Off";
+    link="Offline";if (!status.contains("failed")&&!status.equals("Consent withdrawn")) status = "Off";
     try {
       getSystemService(ConnectivityManager.class).unregisterNetworkCallback(callback);
     } catch (IllegalArgumentException ignored) {
