@@ -78,12 +78,15 @@ public class Guard extends VpnService {
         }
       };
 
-  static void stop(Context c){
-    c.startService(new Intent(c,Guard.class).setAction("io.benx.shield.STOP"));
+  static void stop(Context c) {
+    c.startService(new Intent(c, Guard.class).setAction("io.benx.shield.STOP"));
   }
+
   public int onStartCommand(Intent i, int flags, int id) {
-    if(i!=null&&"io.benx.shield.STOP".equals(i.getAction())){
-      shutdown();stopSelf();return START_NOT_STICKY;
+    if (i != null && "io.benx.shield.STOP".equals(i.getAction())) {
+      shutdown();
+      stopSelf();
+      return START_NOT_STICKY;
     }
     if (started) return START_NOT_STICKY;
     started = true;
@@ -167,7 +170,8 @@ public class Guard extends VpnService {
     } catch (Exception e) {
       if (!closed) {
         status = "VPN failed • " + e.getClass().getSimpleName();
-        shutdown();stopSelf();
+        shutdown();
+        stopSelf();
       }
     }
   }
@@ -238,19 +242,21 @@ public class Guard extends VpnService {
     } catch (IOException e) {
       if (!closed) {
         status = "VPN write failed";
-        shutdown();stopSelf();
+        shutdown();
+        stopSelf();
       }
     }
   }
 
   public void onRevoke() {
     status = "Consent withdrawn";
-    shutdown();stopSelf();
+    shutdown();
+    stopSelf();
   }
 
   // Android can keep a VPN bound after stopService. Release the TUN before stopSelf.
-  synchronized void shutdown(){
-    if(closed)return;
+  synchronized void shutdown() {
+    if (closed) return;
     closed = true;
     pause = 0;
     link = "Offline";
@@ -267,9 +273,11 @@ public class Guard extends VpnService {
       if (tun != null) tun.close();
     } catch (IOException ignored) {
     }
-    stopForeground(STOP_FOREGROUND_REMOVE);since=0;
+    stopForeground(STOP_FOREGROUND_REMOVE);
+    since = 0;
   }
-  public void onDestroy(){
+
+  public void onDestroy() {
     shutdown();
     super.onDestroy();
   }

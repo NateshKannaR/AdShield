@@ -20,6 +20,10 @@ final class TcpDns {
     ByteArrayOutputStream bytes = new ByteArrayOutputStream();
   }
 
+  // Keep only sequence numbers after the server FIN so client closes are acknowledged.
+  record Closing(int sequence, int expected, long time) {}
+
+  final LinkedHashMap<String, Closing> closing = new LinkedHashMap<>();
   final Map<String, Flow> flows = new HashMap<>();
   final SecureRandom random = new SecureRandom();
 
@@ -65,13 +69,16 @@ final class TcpDns {
         || sum(b, start, b.length, b.length - h + 6) != 65535) return false;
     String key = Base64.getEncoder().encodeToString(Arrays.copyOfRange(b, start, h + 2));
     int flags = b[h + 13] & 255, seq = number(b, h + 4);
+    closing.values().removeIf(c -> now - c.time() > 30000);
     flows.values().removeIf(f -> now - f.seen > 15000);
     if ((flags & 4) != 0) {
+      closing.remove(key);
       flows.remove(key);
       return true;
     }
     if ((flags & 2) != 0) {
       if (flows.size() >= 64 || (flags & 16) != 0) return false;
+      closing.remove(key);
       Flow f = new Flow();
       flows.put(key, f);
       f.next = seq + 1;
@@ -81,6 +88,17 @@ final class TcpDns {
       return true;
     }
     Flow f = flows.get(key);
+    Closing finished = closing.get(key);
+    if (f == null
+        && finished != null
+        && p == b.length
+        && (flags & 16) != 0
+        && number(b, h + 8) == finished.sequence()
+        && seq == finished.expected()) {
+      if ((flags & 1) != 0)
+        send.accept(segment(b, h, finished.sequence(), seq + 1, 16, new byte[0]));
+      return true;
+    }
     if (f == null || number(b, h + 8) != f.seq || (flags & 16) == 0) return false;
     f.seen = now;
     if (seq != f.next) {
@@ -113,6 +131,8 @@ final class TcpDns {
             synchronized (this) {
               if (!flows.remove(key, f)) return;
               byte[] data = new byte[answer.length + 2];
+              if (closing.size() >= 128) closing.remove(closing.keySet().iterator().next());
+              closing.put(key, new Closing(f.seq + data.length + 1, f.next, now));
               put(data, 0, answer.length);
               System.arraycopy(answer, 0, data, 2, answer.length);
               for (int off = 0; off < data.length; off += 512) {

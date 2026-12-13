@@ -76,6 +76,10 @@ public class EngineTest {
       assertEquals(3, r[h + 25] & 15);
       assertEquals(65535, sum(r, h == 20 ? 12 : 8, r.length, r.length - h + 6));
       assertTrue(tcp.flows.isEmpty());
+      int finAck = TcpDns.number(r, h + 4) + r.length - h - 20 + 1;
+      assertTrue(
+          tcp.receive(client(h, 11 + frame.length, finAck, 17, new byte[0]), 4, sent::add, run));
+      assertEquals(16, sent.get(sent.size() - 1)[h + 13]);
       part[h + 16]++;
       assertFalse(tcp.receive(part, 4, sent::add, run));
     }

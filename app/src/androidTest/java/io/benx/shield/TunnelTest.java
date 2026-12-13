@@ -109,9 +109,21 @@ public class TunnelTest {
       Guard.stop(context);
       waitFor(() -> Guard.since == 0, "stop");
       Thread.sleep(700);
+      Lists.prefs(context)
+          .edit()
+          .putStringSet("excluded", java.util.Set.of(context.getPackageName()))
+          .commit();
       runner.runOnMainSync(main::authorize);
       waitFor(() -> Guard.since != 0, "restart");
+      var cm = context.getSystemService(android.net.ConnectivityManager.class);
+      Thread.sleep(1200);
+      var caps = cm.getNetworkCapabilities(cm.getActiveNetwork());
+      assertNotNull(caps);
+      assertFalse(
+          "Excluded app should retain the underlying network",
+          caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN));
     } finally {
+      Lists.prefs(context).edit().remove("excluded").commit();
       Guard.stop(context);
       runner.runOnMainSync(main::finish);
     }
