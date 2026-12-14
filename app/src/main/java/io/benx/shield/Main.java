@@ -40,6 +40,7 @@ public class Main extends Activity {
   LinearLayout root;
   LinearLayout bottomNav;
   TextView stats;
+  TextView kpiDnsVal, kpiDnsSub, kpiConnVal, kpiConnSub, kpiAllowVal, kpiAllowSub, kpiFwdVal, kpiFwdSub;
   int page;
   BrowserView browserView;
   BattlefieldView radar;
@@ -66,7 +67,7 @@ public class Main extends Activity {
   final Runnable tick =
       new Runnable() {
         public void run() {
-          if (stats != null) stats.setText(metrics());
+          updateLiveStats();
           if (pulse != null) pulse.invalidate();
           if (sparkline != null) sparkline.invalidate();
           if (page == 1 && offset == 0 && !playing && !busy && !radar.demoMode) refreshRadarLive();
@@ -142,13 +143,13 @@ public class Main extends Activity {
 
   TextView label(String s, int size, int color) {
     TextView t = UiTheme.text(this, s, size, color, false);
-    t.setPadding(0, dp(7), 0, dp(7));
+    t.setPadding(0, dp(6), 0, dp(6));
     root.addView(t);
     return t;
   }
 
   void note(String s) {
-    label(s, 14, UiTheme.TEXT_SECONDARY);
+    label(s, 13, UiTheme.TEXT_SECONDARY);
   }
 
   void toast(String s) {
@@ -164,20 +165,39 @@ public class Main extends Activity {
             root.getChildCount() > 2 ? UiTheme.TEXT_PRIMARY : 0xFF002418,
             action);
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-    lp.setMargins(0, dp(3), 0, dp(3));
+    lp.setMargins(0, dp(4), 0, dp(4));
     root.addView(b, lp);
   }
 
   void toggle(String title, String key) {
     boolean def =
         key.equals("full_tunnel") || key.equals("bypass_lan") || key.equals("intercept_dns_53");
-    CheckBox box = new CheckBox(this);
-    box.setText(title);
-    box.setTextColor(UiTheme.TEXT_PRIMARY);
-    box.setMinHeight(dp(48));
-    box.setChecked(prefs.getBoolean(key, def));
-    box.setOnCheckedChangeListener((b, on) -> prefs.edit().putBoolean(key, on).apply());
-    root.addView(box);
+    root.addView(
+        UiTheme.switchCard(
+            this,
+            title,
+            null,
+            prefs.getBoolean(key, def),
+            (b, on) -> prefs.edit().putBoolean(key, on).apply()));
+  }
+
+  void updateLiveStats() {
+    if (stats != null) stats.setText(metrics());
+    if (kpiDnsVal != null) {
+      long now = SystemClock.elapsedRealtime();
+      long uptime = Guard.since == 0 ? 0 : (now - Guard.since) / 1000;
+      kpiDnsVal.setText(String.valueOf(Guard.blocked.get()));
+      kpiDnsSub.setText(Guard.ads.get() + " ads • " + Guard.track.get() + " trk");
+      kpiConnVal.setText(String.valueOf(ConnectionPolicy.connBlocked.get()));
+      kpiConnSub.setText(
+          "SNI " + ConnectionPolicy.sniBlocked.get() + " • QUIC " + ConnectionPolicy.quicBlocked.get());
+      kpiAllowVal.setText(String.valueOf(Guard.allowed.get()));
+      kpiAllowSub.setText(
+          (Guard.latency < 0 ? "—" : Guard.latency + " ms") + " • " + Guard.minute() + "/min");
+      kpiFwdVal.setText(
+          UiTheme.formatBytes(TunnelEngine.bytesTx.get() + TunnelEngine.bytesRx.get()));
+      kpiFwdSub.setText(uptime + "s • " + Guard.errors.get() + " err");
+    }
   }
 
   String metrics() {
@@ -193,41 +213,19 @@ public class Main extends Activity {
     return Policy.canonicalMode(prefs)
         + "  •  "
         + Guard.link
-        + "\n"
-        + statusLine
         + "  •  "
+        + statusLine
+        + " ("
         + uptime
-        + "s uptime\n"
-        + "DNS: "
+        + "s)\n"
         + n
-        + " obs / "
+        + " DNS obs / "
         + dnsBlk
-        + " blk / "
-        + Guard.allowed.get()
-        + " ok ("
-        + Guard.minute()
-        + "/min)\n"
-        + "Layer 3 Conn Blocked: "
+        + " blk  •  "
         + connBlk
-        + " (SNI "
-        + ConnectionPolicy.sniBlocked.get()
-        + " • FW "
-        + ConnectionPolicy.firewallBlocked.get()
-        + ")\n"
-        + "Categories: "
-        + Guard.ads.get()
-        + " ads • "
-        + Guard.track.get()
-        + " trackers • "
-        + Guard.errors.get()
-        + " failures\n"
-        + "Forwarded: "
-        + UiTheme.formatBytes(TunnelEngine.bytesTx.get() + TunnelEngine.bytesRx.get())
-        + " • Latency: "
-        + (Guard.latency < 0 ? "—" : Guard.latency + " ms")
-        + " • "
+        + " L3 conn blk  •  "
         + Resolver.last
-        + "\nActive Rules: "
+        + "\nRules: "
         + SubscriptionManager.totalDnsRulesLoaded()
         + " DNS + "
         + SubscriptionManager.browserEngine.networkRuleCount()
@@ -243,6 +241,14 @@ public class Main extends Activity {
     playing = false;
     handler.removeCallbacks(playback);
     stats = null;
+    kpiDnsVal = null;
+    kpiDnsSub = null;
+    kpiConnVal = null;
+    kpiConnSub = null;
+    kpiAllowVal = null;
+    kpiAllowSub = null;
+    kpiFwdVal = null;
+    kpiFwdSub = null;
     radar = null;
     focus = null;
     clock = null;
@@ -252,8 +258,8 @@ public class Main extends Activity {
     bottomNav = findViewById(R.id.bottom_nav);
 
     if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
-      root.setAlpha(.75f);
-      root.animate().alpha(1).setDuration(150).start();
+      root.setAlpha(.80f);
+      root.animate().alpha(1).setDuration(140).start();
     }
 
     renderBottomNav(id);
@@ -262,24 +268,34 @@ public class Main extends Activity {
     brandRow.setOrientation(LinearLayout.HORIZONTAL);
     brandRow.setGravity(Gravity.CENTER_VERTICAL);
     brandRow.addView(
+        UiTheme.iconBadge(this, R.drawable.ic_shield_brand, MINT, UiTheme.EMERALD_SOFT, 30, 16));
+    View gap = new View(this);
+    brandRow.addView(gap, new LinearLayout.LayoutParams(dp(10), 1));
+    brandRow.addView(
         UiTheme.text(this, "BENX ADSHIELD 3.0", 12, MINT, true),
         new LinearLayout.LayoutParams(0, -2, 1f));
     if (id > 0) {
       brandRow.addView(
-          UiTheme.actionButton(
-              this, "‹ Shield", UiTheme.SURFACE_ELEVATED, BLUE, () -> show(0)));
+          UiTheme.iconButton(
+              this,
+              "Shield",
+              R.drawable.ic_back,
+              UiTheme.SURFACE_ELEVATED,
+              BLUE,
+              () -> show(0)));
     } else if (id == 0) {
+      boolean active = Guard.since != 0;
       brandRow.addView(
           UiTheme.badge(
               this,
-              Guard.since != 0 ? "PROTECTED" : "STANDBY",
-              Guard.since != 0 ? MINT : BLUE,
-              Guard.since != 0 ? UiTheme.EMERALD_SOFT : UiTheme.BLUE_SOFT));
+              active ? "PROTECTED • " + Guard.link : "STANDBY",
+              active ? MINT : BLUE,
+              active ? UiTheme.EMERALD_SOFT : UiTheme.BLUE_SOFT));
     }
     root.addView(brandRow);
 
     TextView title =
-        label(id < 0 ? "System-Wide Local Ad & Tracker Shield" : pages[id], 26, Color.WHITE);
+        label(id < 0 ? "System-Wide Ad & Tracker Shield" : pages[id], 25, Color.WHITE);
     title.setTypeface(Typeface.DEFAULT_BOLD);
 
     switch (id) {
@@ -318,24 +334,20 @@ public class Main extends Activity {
     bottomNav.removeAllViews();
     int[] tabPages = {0, 1, 2, 4};
     String[] tabLabels = {"Shield", "Radar 3D", "Apps", "Studio"};
+    int[] tabIcons = {
+      R.drawable.ic_nav_shield,
+      R.drawable.ic_nav_radar,
+      R.drawable.ic_nav_apps,
+      R.drawable.ic_nav_studio
+    };
     for (int i = 0; i < 4; i++) {
       final int target = tabPages[i];
       boolean selected =
           current == target
               || (target == 4 && (current == 5 || current == 12 || current == 13 || current == 14));
-      MaterialButton tab = new MaterialButton(this);
-      tab.setText(tabLabels[i]);
-      tab.setAllCaps(false);
-      tab.setTextSize(12);
-      tab.setCornerRadius(dp(12));
-      tab.setBackgroundTintList(
-          android.content.res.ColorStateList.valueOf(
-              selected ? UiTheme.EMERALD_SOFT : Color.TRANSPARENT));
-      tab.setTextColor(selected ? MINT : UiTheme.TEXT_SECONDARY);
-      tab.setOnClickListener(v -> show(target));
-      LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(44), 1f);
-      lp.setMargins(dp(2), 0, dp(2), 0);
-      bottomNav.addView(tab, lp);
+      LinearLayout tab =
+          UiTheme.navTab(this, tabLabels[i], tabIcons[i], selected, () -> show(target));
+      bottomNav.addView(tab, new LinearLayout.LayoutParams(0, -1, 1f));
     }
   }
 
@@ -347,39 +359,109 @@ public class Main extends Activity {
             "BenX AdShield 3.0 creates a local Android VpnService tunnel for full IPv4/IPv6 network forwarding and multi-layer ad/tracker filtering.\n\n"
                 + "• Zero root, zero Shizuku, zero HTTPS certificate interception, and zero hidden telemetry.\n"
                 + "• Allowed DNS queries go only to your chosen encrypted DNS provider (Cloudflare by default).\n"
-                + "• First-party encrypted content and server-side video ads (e.g. YouTube streams) cannot be removed without breaking HTTPS privacy.",
+                + "• First-party encrypted content and server-side video ads cannot be stripped without breaking HTTPS privacy.",
             14,
             UiTheme.TEXT_SECONDARY,
             false));
     root.addView(card);
-    button(
-        "Grant Consent & Continue",
-        () -> {
-          prefs.edit().putBoolean("intro", true).apply();
-          show(0);
-        });
+    root.addView(
+        UiTheme.iconButton(
+            this,
+            "Grant Consent & Continue",
+            R.drawable.ic_nav_shield,
+            UiTheme.EMERALD,
+            0xFF002418,
+            () -> {
+              prefs.edit().putBoolean("intro", true).apply();
+              show(0);
+            }));
+  }
+
+  private LinearLayout buildKpiTile(
+      int iconRes, int accent, String label, TextView[] refs) {
+    LinearLayout tile = new LinearLayout(this);
+    tile.setOrientation(LinearLayout.VERTICAL);
+    tile.setBackground(UiTheme.cardBg(this, UiTheme.SURFACE_GRAPHITE, UiTheme.BORDER_SUBTLE, 18));
+    tile.setPadding(dp(14), dp(12), dp(14), dp(12));
+
+    LinearLayout top = new LinearLayout(this);
+    top.setOrientation(LinearLayout.HORIZONTAL);
+    top.setGravity(Gravity.CENTER_VERTICAL);
+    top.addView(
+        UiTheme.iconBadge(this, iconRes, accent, (accent & 0x00FFFFFF) | 0x20000000, 28, 15));
+    View sp = new View(this);
+    top.addView(sp, new LinearLayout.LayoutParams(dp(8), 1));
+    top.addView(UiTheme.text(this, label, 12, UiTheme.TEXT_SECONDARY, true));
+    tile.addView(top);
+
+    TextView val = UiTheme.text(this, "0", 22, UiTheme.TEXT_PRIMARY, true);
+    val.setFontFeatureSettings("tnum");
+    val.setPadding(0, dp(6), 0, dp(2));
+    tile.addView(val);
+
+    TextView sub = UiTheme.text(this, "—", 11, UiTheme.TEXT_MUTED, false);
+    tile.addView(sub);
+
+    refs[0] = val;
+    refs[1] = sub;
+    return tile;
   }
 
   private void renderDashboard() {
     pulse = new Pulse(this);
-    root.addView(pulse, -1, dp(164));
+    root.addView(pulse, -1, dp(168));
 
-    LinearLayout metricsCard = UiTheme.card(this, UiTheme.SURFACE_GRAPHITE, UiTheme.BORDER_SUBTLE);
-    stats = UiTheme.text(this, metrics(), 13, UiTheme.TEXT_PRIMARY, false);
-    metricsCard.addView(stats);
-    metricsCard.addView(UiTheme.spacer(this, 8));
+    // 2x2 KPI Grid
+    TextView[] r1 = new TextView[2], r2 = new TextView[2], r3 = new TextView[2], r4 = new TextView[2];
+    LinearLayout rowA = new LinearLayout(this);
+    rowA.setOrientation(LinearLayout.HORIZONTAL);
+    LinearLayout t1 = buildKpiTile(R.drawable.ic_nav_shield, UiTheme.AD_RED, "DNS Blocked", r1);
+    LinearLayout t2 = buildKpiTile(R.drawable.ic_mod_activity, UiTheme.TRACKER_ORANGE, "Conn Blocked", r2);
+    LinearLayout.LayoutParams lpLeft = new LinearLayout.LayoutParams(0, -2, 1f);
+    lpLeft.setMargins(0, 0, dp(4), dp(8));
+    LinearLayout.LayoutParams lpRight = new LinearLayout.LayoutParams(0, -2, 1f);
+    lpRight.setMargins(dp(4), 0, 0, dp(8));
+    rowA.addView(t1, lpLeft);
+    rowA.addView(t2, lpRight);
+    root.addView(rowA);
+
+    LinearLayout rowB = new LinearLayout(this);
+    rowB.setOrientation(LinearLayout.HORIZONTAL);
+    LinearLayout t3 = buildKpiTile(R.drawable.ic_mod_dns, MINT, "Permitted", r3);
+    LinearLayout t4 = buildKpiTile(R.drawable.ic_mod_perf, BLUE, "Forwarded", r4);
+    rowB.addView(t3, lpLeft);
+    rowB.addView(t4, lpRight);
+    root.addView(rowB);
+
+    kpiDnsVal = r1[0];
+    kpiDnsSub = r1[1];
+    kpiConnVal = r2[0];
+    kpiConnSub = r2[1];
+    kpiAllowVal = r3[0];
+    kpiAllowSub = r3[1];
+    kpiFwdVal = r4[0];
+    kpiFwdSub = r4[1];
+
+    // Live Throughput Sparkline Card
+    LinearLayout sparkCard = UiTheme.card(this, UiTheme.SURFACE_GRAPHITE, UiTheme.BORDER_SUBTLE);
+    stats = UiTheme.text(this, metrics(), 12, UiTheme.TEXT_SECONDARY, false);
+    sparkCard.addView(stats);
+    sparkCard.addView(UiTheme.spacer(this, 6));
     sparkline = new ChartsView.ThroughputSparkline(this);
-    metricsCard.addView(sparkline, -1, dp(48));
-    root.addView(metricsCard);
+    sparkCard.addView(sparkline, -1, dp(44));
+    root.addView(sparkCard);
+    updateLiveStats();
 
     studio.profiles();
 
     LinearLayout quickRow = new LinearLayout(this);
     quickRow.setOrientation(LinearLayout.HORIZONTAL);
+    boolean paused = Guard.pause > SystemClock.elapsedRealtime();
     quickRow.addView(
-        UiTheme.actionButton(
+        UiTheme.iconButton(
             this,
-            Guard.pause > SystemClock.elapsedRealtime() ? "Resume Shield" : "Pause 5 min",
+            paused ? "Resume" : "Pause 5m",
+            paused ? R.drawable.ic_play : R.drawable.ic_pause,
             UiTheme.SURFACE_ELEVATED,
             UiTheme.TRACKER_ORANGE,
             () -> {
@@ -390,40 +472,62 @@ public class Main extends Activity {
               long now = SystemClock.elapsedRealtime();
               Guard.pause = Guard.pause > now ? 0 : now + 300_000L;
               Guard.refreshNotification(this);
-              stats.setText(metrics());
+              show(0);
             }),
         new LinearLayout.LayoutParams(0, -2, 1f));
+    View sp = new View(this);
+    quickRow.addView(sp, new LinearLayout.LayoutParams(dp(8), 1));
     quickRow.addView(
-        UiTheme.actionButton(
+        UiTheme.iconButton(
             this,
             SafePayManager.isActive() ? "End Safe Pay" : "Safe Pay 5m",
+            R.drawable.ic_safepay,
             UiTheme.SURFACE_ELEVATED,
             MINT,
             () -> {
               if (SafePayManager.isActive()) SafePayManager.endSafePay(this);
               else SafePayManager.startTimedSafePay(this, 5);
-              stats.setText(metrics());
+              show(0);
             }),
         new LinearLayout.LayoutParams(0, -2, 1f));
     root.addView(quickRow);
 
-    label("MODULES", 11, BLUE).setTypeface(Typeface.DEFAULT_BOLD);
-    int[] order = {1, 2, 3, 11, 4, 5, 8, 7, 12, 6, 13, 14, 9, 10};
-    for (int i = 0; i < order.length; i += 2) {
+    label("WORKSPACES", 11, BLUE).setTypeface(Typeface.DEFAULT_BOLD);
+
+    record ModItem(int pageId, int iconRes, int accent, String sub) {}
+    ModItem[] items = {
+      new ModItem(1, R.drawable.ic_nav_radar, MINT, "Live 3D twin"),
+      new ModItem(2, R.drawable.ic_nav_apps, BLUE, "Per-app & Safe Pay"),
+      new ModItem(3, R.drawable.ic_mod_activity, UiTheme.AD_RED, "Inspect blocked logs"),
+      new ModItem(11, R.drawable.ic_mod_trackers, UiTheme.TRACKER_ORANGE, "SDK telemetry"),
+      new ModItem(4, R.drawable.ic_nav_studio, MINT, "Feeds & LKG cache"),
+      new ModItem(5, R.drawable.ic_mod_rules, BLUE, "Modes, domains & IPs"),
+      new ModItem(8, R.drawable.ic_mod_recovery, UiTheme.TRACKER_ORANGE, "Fix & probe hosts"),
+      new ModItem(7, R.drawable.ic_mod_browser, MINT, "EasyList + YT Web"),
+      new ModItem(12, R.drawable.ic_mod_dns, BLUE, "DoH / DoT / Fallback"),
+      new ModItem(6, R.drawable.ic_mod_intel, MINT, "Charts & 7-day stats"),
+      new ModItem(13, R.drawable.ic_mod_perf, UiTheme.TRACKER_ORANGE, "Benchmarks & tests"),
+      new ModItem(14, R.drawable.ic_mod_backup, BLUE, "JSON & TXT rules"),
+      new ModItem(9, R.drawable.ic_mod_settings, UiTheme.TEXT_SECONDARY, "Routing & battery"),
+      new ModItem(10, R.drawable.ic_mod_privacy, UiTheme.TEXT_SECONDARY, "Policy & notices")
+    };
+
+    for (int i = 0; i < items.length; i += 2) {
       LinearLayout row = new LinearLayout(this);
       row.setOrientation(LinearLayout.HORIZONTAL);
-      for (int idx : new int[] {order[i], order[i + 1]}) {
-        var b =
-            UiTheme.actionButton(
+      for (int j = 0; j < 2; j++) {
+        ModItem item = items[i + j];
+        LinearLayout card =
+            UiTheme.moduleCard(
                 this,
-                pages[idx],
-                UiTheme.SURFACE_GRAPHITE,
-                idx == 1 || idx == 3 || idx == 13 ? MINT : UiTheme.TEXT_PRIMARY,
-                () -> show(idx));
-        b.setMinHeight(dp(58));
+                item.iconRes,
+                item.accent,
+                pages[item.pageId],
+                item.sub,
+                () -> show(item.pageId));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-        lp.setMargins(dp(3), dp(3), dp(3), dp(3));
-        row.addView(b, lp);
+        lp.setMargins(j == 0 ? 0 : dp(4), dp(4), j == 0 ? dp(4) : 0, dp(4));
+        row.addView(card, lp);
       }
       root.addView(row);
     }
@@ -434,10 +538,7 @@ public class Main extends Activity {
     radar = new BattlefieldView(this, prefs.getBoolean("eco", false));
 
     LinearLayout filterCard = UiTheme.card(this, UiTheme.SURFACE_GRAPHITE, UiTheme.BORDER_SUBTLE);
-    EditText searchBox = new EditText(this);
-    searchBox.setHint("Filter domain (e.g. doubleclick)");
-    searchBox.setTextColor(UiTheme.TEXT_PRIMARY);
-    searchBox.setHintTextColor(UiTheme.TEXT_MUTED);
+    EditText searchBox = UiTheme.styledInput(this, "Filter domain (e.g. doubleclick)");
     filterCard.addView(searchBox);
 
     Spinner statusSpin = new Spinner(this);
@@ -487,9 +588,10 @@ public class Main extends Activity {
     LinearLayout ctrlRow = new LinearLayout(this);
     ctrlRow.setOrientation(LinearLayout.HORIZONTAL);
     ctrlRow.addView(
-        UiTheme.actionButton(
+        UiTheme.iconButton(
             this,
             "Replay",
+            R.drawable.ic_play,
             UiTheme.SURFACE_ELEVATED,
             MINT,
             () -> {
@@ -601,10 +703,7 @@ public class Main extends Activity {
 
   private void displayLiveList(List<TelemetryFeed.LiveEvent> rows) {
     note(rows.size() + " recent observed events • Tap any row for Smart Recovery & classification");
-    EditText input = new EditText(this);
-    input.setHint("Search domain, app, layer, or rule");
-    input.setTextColor(UiTheme.TEXT_PRIMARY);
-    input.setHintTextColor(UiTheme.TEXT_MUTED);
+    EditText input = UiTheme.styledInput(this, "Search domain, app, layer, or rule");
     root.addView(input);
 
     LinearLayout list = new LinearLayout(this);
@@ -792,10 +891,7 @@ public class Main extends Activity {
     // Live Host Recovery Probe
     LinearLayout probeCard = UiTheme.card(this, UiTheme.SURFACE_GRAPHITE, UiTheme.BORDER_SUBTLE);
     probeCard.addView(UiTheme.text(this, "Live Host Connectivity Test", 15, BLUE, true));
-    EditText hostInput = new EditText(this);
-    hostInput.setHint("Enter failing hostname (e.g. api.example.org)");
-    hostInput.setTextColor(UiTheme.TEXT_PRIMARY);
-    hostInput.setHintTextColor(UiTheme.TEXT_MUTED);
+    EditText hostInput = UiTheme.styledInput(this, "Enter failing hostname (e.g. api.example.org)");
     probeCard.addView(hostInput);
     TextView probeOut = UiTheme.text(this, "Compare connectivity with and without exception.", 12, UiTheme.TEXT_SECONDARY, false);
     probeCard.addView(probeOut);
@@ -847,7 +943,7 @@ public class Main extends Activity {
         UiTheme.text(
             this,
             "BenX AdShield 3.0 operates 100% locally via Android VpnService. No root, no HTTPS MITM certificates, no telemetry SDKs, and no cloud filtering proxy.\n\n"
-                + "Limitations: Encrypted first-party content, server-side injected video ads (e.g., YouTube), and apps pinning private encrypted DNS over raw IPs cannot be cosmetically removed outside BenX's Private Browser.\n\n"
+                + "Limitations: Encrypted first-party content, server-side injected video ads (e.g., YouTube/Hotstar SSAI streams), and UI placeholders inside third-party apps cannot be removed without breaking HTTPS privacy.\n\n"
                 + "Open-Source & Filter Attributions:\n"
                 + "• AdAway default hosts (CC BY 3.0)\n"
                 + "• StevenBlack Unified hosts (MIT)\n"

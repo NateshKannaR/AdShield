@@ -34,7 +34,8 @@ public class BootReceiver extends BroadcastReceiver {
     nm.notify(
         2,
         new Notification.Builder(c, "alerts")
-            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setSmallIcon(R.drawable.ic_shield_brand)
+            .setColor(0xFF00E699)
             .setContentTitle("Resume BenX AdShield")
             .setContentText("Tap to restore network protection after reboot")
             .setContentIntent(pi)

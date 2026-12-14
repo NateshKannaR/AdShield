@@ -244,20 +244,41 @@ final class Studio {
             }));
     m.root.addView(subCard);
 
-    m.button("Refresh all enabled sources", this::refresh);
-    m.button(
-        "Measure trie memory & lookup speed",
-        () -> {
-          long ns = SubscriptionManager.runLookupBenchmark();
-          m.toast(
-              String.format(
-                  Locale.ROOT,
-                  "Avg lookup: %.2f µs • Est heap: %s",
-                  ns / 1000.0,
-                  UiTheme.formatBytes(SubscriptionManager.estimateTotalMemoryBytes())));
-          m.show(4);
-        });
-    m.button("Edit Protection Profile & Rules", () -> m.show(5));
+    m.root.addView(
+        UiTheme.iconButton(
+            m,
+            "Refresh all enabled sources",
+            R.drawable.ic_mod_recovery,
+            UiTheme.EMERALD,
+            0xFF002418,
+            this::refresh));
+    m.root.addView(UiTheme.spacer(m, 6));
+    m.root.addView(
+        UiTheme.iconButton(
+            m,
+            "Measure trie memory & lookup speed",
+            R.drawable.ic_mod_perf,
+            UiTheme.SURFACE_GRAPHITE,
+            UiTheme.BLUE_ACCENT,
+            () -> {
+              long ns = SubscriptionManager.runLookupBenchmark();
+              m.toast(
+                  String.format(
+                      Locale.ROOT,
+                      "Avg lookup: %.2f µs • Est heap: %s",
+                      ns / 1000.0,
+                      UiTheme.formatBytes(SubscriptionManager.estimateTotalMemoryBytes())));
+              m.show(4);
+            }));
+    m.root.addView(UiTheme.spacer(m, 6));
+    m.root.addView(
+        UiTheme.iconButton(
+            m,
+            "Edit Protection Profile & Rules",
+            R.drawable.ic_mod_rules,
+            UiTheme.SURFACE_GRAPHITE,
+            UiTheme.TEXT_PRIMARY,
+            () -> m.show(5)));
   }
 
   void settings() {

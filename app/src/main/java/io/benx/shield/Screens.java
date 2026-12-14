@@ -96,10 +96,7 @@ final class Screens {
             false));
     m.root.addView(unattrCard);
 
-    EditText query = new EditText(m);
-    query.setHint("Search app or package");
-    query.setTextColor(UiTheme.TEXT_PRIMARY);
-    query.setHintTextColor(UiTheme.TEXT_MUTED);
+    EditText query = UiTheme.styledInput(m, "Search app or package");
     m.root.addView(query);
 
     Spinner filterSpin = new Spinner(m);
@@ -278,11 +275,8 @@ final class Screens {
 
     // Domain rules
     m.note("Include subdomains by default. Prefix = for exact match. Allow rules take priority.");
-    EditText input = new EditText(m);
-    input.setHint("example.org");
+    EditText input = UiTheme.styledInput(m, "example.org");
     input.setText(initial);
-    input.setTextColor(UiTheme.TEXT_PRIMARY);
-    input.setHintTextColor(UiTheme.TEXT_MUTED);
     m.root.addView(input);
     m.button(
         "Check domain & explain classification",
@@ -321,10 +315,7 @@ final class Screens {
     // Layer 3 User-Defined IP / CIDR Rules
     LinearLayout ipCard = UiTheme.card(m, UiTheme.SURFACE_GRAPHITE, UiTheme.BORDER_SUBTLE);
     ipCard.addView(UiTheme.text(m, "Layer 3 IP / CIDR Rules", 15, UiTheme.TEXT_PRIMARY, true));
-    EditText ipInput = new EditText(m);
-    ipInput.setHint("203.0.113.10 or 198.51.100.0/24");
-    ipInput.setTextColor(UiTheme.TEXT_PRIMARY);
-    ipInput.setHintTextColor(UiTheme.TEXT_MUTED);
+    EditText ipInput = UiTheme.styledInput(m, "203.0.113.10 or 198.51.100.0/24");
     ipCard.addView(ipInput);
     for (String ipKey : List.of("ip_allow", "ip_deny")) {
       ipCard.addView(

@@ -28,7 +28,8 @@
     <application
         android:allowBackup="false"
         android:enableOnBackInvokedCallback="false"
-        android:icon="@drawable/mark"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="BenX AdShield 3.0"
         android:theme="@style/Shield"
         android:usesCleartextTraffic="false">
@@ -58,7 +59,7 @@
         <service
             android:name=".ShieldTileService"
             android:exported="true"
-            android:icon="@drawable/mark"
+            android:icon="@drawable/ic_shield_brand"
             android:label="BenX AdShield"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>

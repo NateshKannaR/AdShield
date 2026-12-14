@@ -157,7 +157,8 @@ public class Guard extends VpnService {
             new Intent(c, Guard.class).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     return new Notification.Builder(c, "vpn")
-        .setSmallIcon(android.R.drawable.ic_lock_lock)
+        .setSmallIcon(R.drawable.ic_shield_brand)
+        .setColor(0xFF00E699)
         .setContentTitle("BenX AdShield 3.0")
         .setContentText(text)
         .setContentIntent(openApp)

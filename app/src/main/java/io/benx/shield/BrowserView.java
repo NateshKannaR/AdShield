@@ -46,12 +46,9 @@ final class BrowserView {
     LinearLayout navRow = new LinearLayout(main);
     navRow.setOrientation(LinearLayout.HORIZONTAL);
     navRow.setGravity(Gravity.CENTER_VERTICAL);
-    EditText urlInput = new EditText(main);
-    urlInput.setHint("https://example.org");
-    urlInput.setTextColor(UiTheme.TEXT_PRIMARY);
-    urlInput.setHintTextColor(UiTheme.TEXT_MUTED);
-    urlInput.setSingleLine(true);
+    EditText urlInput = UiTheme.styledInput(main, "https://example.org");
     LinearLayout.LayoutParams urlLp = new LinearLayout.LayoutParams(0, -2, 1f);
+    urlLp.setMargins(0, 0, main.dp(8), 0);
     navRow.addView(urlInput, urlLp);
 
     MaterialButton goBtn =
@@ -75,34 +72,38 @@ final class BrowserView {
     LinearLayout controls = new LinearLayout(main);
     controls.setOrientation(LinearLayout.HORIZONTAL);
     controls.addView(
-        UiTheme.actionButton(
+        UiTheme.iconButton(
             main,
             "Back",
+            R.drawable.ic_back,
             UiTheme.SURFACE_ELEVATED,
             UiTheme.TEXT_PRIMARY,
             () -> {
               if (web != null && web.canGoBack()) web.goBack();
             }));
     controls.addView(
-        UiTheme.actionButton(
+        UiTheme.iconButton(
             main,
             "Reload",
+            R.drawable.ic_mod_recovery,
             UiTheme.SURFACE_ELEVATED,
             UiTheme.TEXT_PRIMARY,
             () -> {
               if (web != null) web.reload();
             }));
     controls.addView(
-        UiTheme.actionButton(
+        UiTheme.iconButton(
             main,
             "Site Shield",
+            R.drawable.ic_nav_shield,
             UiTheme.SURFACE_ELEVATED,
             UiTheme.BLUE_ACCENT,
             () -> showSiteShieldDialog(urlInput.getText().toString(), shieldStatus)));
     controls.addView(
-        UiTheme.actionButton(
+        UiTheme.iconButton(
             main,
             "YT Web",
+            R.drawable.ic_play,
             UiTheme.SURFACE_ELEVATED,
             UiTheme.EMERALD,
             () -> {

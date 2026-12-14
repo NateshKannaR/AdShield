@@ -40,7 +40,8 @@ public class DailyReportWorker extends Worker {
     nm.notify(
         3,
         new Notification.Builder(c, "reports")
-            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setSmallIcon(R.drawable.ic_shield_brand)
+            .setColor(0xFF00E699)
             .setContentTitle("BenX Daily Privacy Summary")
             .setContentText(body)
             .setContentIntent(pi)
