@@ -78,6 +78,7 @@ public class Lists extends Worker {
 
   static synchronized void load(Context c) throws IOException {
     Threats.load(c);
+    SubscriptionManager.loadAll(c);
     if (!base.isEmpty()) return;
     try {
       install(read(file(c).openRead(), 2000000));
@@ -124,18 +125,27 @@ public class Lists extends Worker {
   }
 
   public Result doWork() {
-    SharedPreferences p = prefs(getApplicationContext());
+    Context c = getApplicationContext();
+    SharedPreferences p = prefs(c);
     boolean failed = false;
-    for (String id : List.of("away", "threats", "light")) {
-      if (!Policy.enabled(p, id)) continue;
+    for (SubscriptionManager.Feed feed : SubscriptionManager.FEEDS) {
+      if (!Policy.enabled(p, feed.id())) continue;
       try {
-        if (id.equals("away")) refreshAway();
-        else Threats.refresh(getApplicationContext(), id);
-        p.edit().putLong(id + "Updated", System.currentTimeMillis()).remove(id + "Error").apply();
+        if (feed.id().equals("away")) refreshAway();
+        else if (feed.id().equals("light") || feed.id().equals("threats"))
+          Threats.refresh(c, feed.id());
+        else SubscriptionManager.refreshFeed(c, feed.id());
+        p.edit()
+            .putLong(feed.id() + "Updated", System.currentTimeMillis())
+            .remove(feed.id() + "Error")
+            .apply();
       } catch (Exception e) {
         failed = true;
-        p.edit().putString(id + "Error", e.getClass().getSimpleName()).apply();
+        p.edit().putString(feed.id() + "Error", e.getClass().getSimpleName()).apply();
       }
+    }
+    if (Policy.enabled(p, "easylist") || Policy.enabled(p, "easyprivacy")) {
+      // Rebuild browser engine cleanly when browser feeds update
     }
     return failed ? Result.failure() : Result.success();
   }

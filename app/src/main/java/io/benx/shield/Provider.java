@@ -28,6 +28,12 @@ record Provider(String name, String address, String hostname, String endpoint) {
     return new Provider("Custom", null, uri.getHost(), s);
   }
 
+  static Provider byName(String id) {
+    if (id == null || id.equals("None") || id.isEmpty()) return null;
+    for (Provider item : ALL) if (item.name.equals(id)) return item;
+    return null;
+  }
+
   static Provider selected(SharedPreferences p) {
     String id = p.getString("provider", "Cloudflare");
     for (Provider item : ALL) if (item.name.equals(id)) return item;

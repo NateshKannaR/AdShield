@@ -1,5 +1,6 @@
 package io.benx.shield;
 
+import android.content.SharedPreferences;
 import android.net.*;
 import android.os.SystemClock;
 import java.io.*;
@@ -26,10 +27,31 @@ final class Resolver {
 
   volatile int timeout = 2600;
   static volatile String last = "No samples";
+  static volatile String lastError = "";
+  private static final long[] LATENCY_RING = new long[64];
+  private static int latencyPos;
+  private static int latencyCount;
+  static final java.util.concurrent.atomic.AtomicLong cacheHits = new java.util.concurrent.atomic.AtomicLong();
+  static final java.util.concurrent.atomic.AtomicLong cacheMisses = new java.util.concurrent.atomic.AtomicLong();
+
+  static synchronized void recordLatency(long ms) {
+    LATENCY_RING[latencyPos] = ms;
+    latencyPos = (latencyPos + 1) % LATENCY_RING.length;
+    if (latencyCount < LATENCY_RING.length) latencyCount++;
+  }
+
+  static synchronized long percentileLatency(int pct) {
+    if (latencyCount == 0) return -1;
+    long[] copy = Arrays.copyOf(LATENCY_RING, latencyCount);
+    Arrays.sort(copy);
+    int idx = Math.min(copy.length - 1, Math.max(0, (copy.length * pct) / 100));
+    return copy[idx];
+  }
 
   byte[] resolve(Dns d, Network net, boolean tls) throws IOException {
     if (net == null) throw new IOException();
-    Provider provider = Provider.selected(Lists.prefs(vpn));
+    SharedPreferences prefs = Lists.prefs(vpn);
+    Provider provider = Provider.selected(prefs);
     String key =
         provider.endpoint()
             + ":"
@@ -43,14 +65,26 @@ final class Resolver {
       byte[] r = old.data.clone();
       int elapsed = (int) ((start - old.time) / 1000);
       if (elapsed < 300 && Dns.age(r, elapsed) > 0) {
+        cacheHits.incrementAndGet();
         Dns.put(r, 0, Dns.u(d.q, 0));
         return r;
       }
     }
-    byte[] answer = request(provider, net, d, tls);
+    cacheMisses.incrementAndGet();
+    byte[] answer;
+    try {
+      answer = request(provider, net, d, tls);
+    } catch (IOException primaryErr) {
+      String fbName = prefs.getString("fallback_provider", "None");
+      Provider fallback = Provider.byName(fbName);
+      if (fallback == null || fallback.name().equals(provider.name())) throw primaryErr;
+      answer = request(fallback, net, d, tls);
+    }
     if (!net.equals(vpn.network)) throw new IOException("Network changed");
-    Guard.latency = SystemClock.elapsedRealtime() - start;
-    timeout = (int) Math.max(1400, Math.min(4500, Guard.latency * 4 + 600));
+    long ms = SystemClock.elapsedRealtime() - start;
+    Guard.latency = ms;
+    recordLatency(ms);
+    timeout = (int) Math.max(1400, Math.min(4500, ms * 4 + 600));
     if (Dns.age(answer, 0) > 0) cache.put(key, new Entry(start, answer));
     return answer;
   }
@@ -73,6 +107,7 @@ final class Resolver {
     try {
       answer = (tls ? tcpTls : https).send();
     } catch (IOException failure) {
+      lastError = failure.toString();
       answer = (tls ? https : tcpTls).send();
     }
     if (!d.valid(answer)) throw new IOException("Unmatched response");
@@ -109,7 +144,8 @@ final class Resolver {
 
   byte[] dot(Network net, byte[] q, Provider provider) throws IOException {
     try (Socket raw = new Socket()) {
-      if (vpn != null && !vpn.protect(raw)) throw new IOException();
+      raw.bind(new InetSocketAddress(0));
+      if (vpn != null && !vpn.protect(raw)) throw new IOException("protect failed");
       net.bindSocket(raw);
       raw.connect(new InetSocketAddress(provider.address(), 853), timeout);
       raw.setSoTimeout(timeout);
@@ -131,6 +167,67 @@ final class Resolver {
         if (vpn != null) last = provider.name() + " • TLS";
         return r;
       }
+    }
+  }
+
+  static final class ProtectedSslSocketFactory extends SSLSocketFactory {
+    private final SSLSocketFactory delegate;
+    private final Guard vpn;
+    private final Network net;
+
+    ProtectedSslSocketFactory(SSLSocketFactory delegate, Guard vpn, Network net) {
+      this.delegate = delegate;
+      this.vpn = vpn;
+      this.net = net;
+    }
+
+    private Socket wrap(Socket s) throws IOException {
+      if (vpn != null) vpn.protect(s);
+      if (net != null) {
+        try {
+          net.bindSocket(s);
+        } catch (IOException ignored) {
+        }
+      }
+      return s;
+    }
+
+    @Override
+    public String[] getDefaultCipherSuites() {
+      return delegate.getDefaultCipherSuites();
+    }
+
+    @Override
+    public String[] getSupportedCipherSuites() {
+      return delegate.getSupportedCipherSuites();
+    }
+
+    @Override
+    public Socket createSocket(Socket s, String host, int port, boolean autoClose)
+        throws IOException {
+      return wrap(delegate.createSocket(s, host, port, autoClose));
+    }
+
+    @Override
+    public Socket createSocket(String host, int port) throws IOException {
+      return wrap(delegate.createSocket(host, port));
+    }
+
+    @Override
+    public Socket createSocket(String host, int port, InetAddress localHost, int localPort)
+        throws IOException {
+      return wrap(delegate.createSocket(host, port, localHost, localPort));
+    }
+
+    @Override
+    public Socket createSocket(InetAddress host, int port) throws IOException {
+      return wrap(delegate.createSocket(host, port));
+    }
+
+    @Override
+    public Socket createSocket(
+        InetAddress address, int port, InetAddress localAddress, int localPort) throws IOException {
+      return wrap(delegate.createSocket(address, port, localAddress, localPort));
     }
   }
 }

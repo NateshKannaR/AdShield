@@ -49,5 +49,6 @@ jobs:
           import pathlib, xml.etree.ElementTree as ET
           tests = [test for path in pathlib.Path("app/build/outputs/androidTest-results").rglob("*.xml") for test in ET.parse(path).iter("testcase")]
           assert any(t.get("name") == "consentBlockAndRestart" and t.find("skipped") is None for t in tests), "Missing tunnel coverage"
+          assert any(t.get("name") == "fullTunnelForwardingAndSniBlocking" and t.find("skipped") is None for t in tests), "Missing full tunnel coverage"
           print(len(tests), "instrumentation cases")
           PY

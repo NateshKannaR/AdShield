@@ -1,8 +1,11 @@
 <resources>
-<style name="Shield" parent="Theme.Material3.Dark.NoActionBar">
-<item name="android:windowBackground">#05090E</item>
-<item name="colorPrimary">#55F1BC</item>
-<item name="colorOnPrimary">#002A21</item>
-<item name="colorSecondary">#67AFFF</item>
-</style>
+    <style name="Shield" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">#000000</item>
+        <item name="android:statusBarColor">#000000</item>
+        <item name="android:navigationBarColor">#090E14</item>
+        <item name="colorPrimary">#00E699</item>
+        <item name="colorOnPrimary">#002418</item>
+        <item name="colorSecondary">#4DA6FF</item>
+        <item name="colorSurface">#0C1219</item>
+    </style>
 </resources>

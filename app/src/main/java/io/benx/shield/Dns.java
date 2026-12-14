@@ -31,7 +31,7 @@ final class Dns {
 
   final byte[] q;
   final String host;
-  final int end, udp;
+  final int end, udp, qtype;
 
   Dns(byte[] query) {
     q = query;
@@ -53,6 +53,7 @@ final class Dns {
     }
     end = p + 5;
     if (end > q.length || u(q, p + 3) != 1) throw new IllegalArgumentException();
+    qtype = u(q, p + 1);
     host = normalize(name.toString());
     Wire w = new Wire(q);
     w.pos = end;

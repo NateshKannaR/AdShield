@@ -10,6 +10,7 @@ final class Wire {
   int pos = 12, ttl = 300, udp = 512;
   boolean opt, soa;
   final Map<String, String> aliases = new HashMap<>();
+  final List<String> addresses = new ArrayList<>();
 
   Wire(byte[] data) {
     b = data;
@@ -86,7 +87,17 @@ final class Wire {
       }
       check(cl == 1);
       int life = hi == 0 ? lo : 0;
-      if (type == 1 || type == 28) check(len == (type == 1 ? 4 : 16));
+      if (type == 1 || type == 28) {
+        check(len == (type == 1 ? 4 : 16));
+        if (i < an) {
+          try {
+            addresses.add(
+                java.net.InetAddress.getByAddress(Arrays.copyOfRange(b, pos, end))
+                    .getHostAddress());
+          } catch (java.net.UnknownHostException ignored) {
+          }
+        }
+      }
       if (type == 5 || type == 2 || type == 12) {
         String target = name();
         check(pos == end);

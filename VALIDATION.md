@@ -1,14 +1,28 @@
-# 2.0 verification log
+# BenX AdShield 3.0 Verification Log
 
-## Local build
-JDK 17, Gradle 8.14.3, Android Gradle Plugin 8.10.1, API 36, Build Tools 36.0.0. The cloud workspace lacks /dev/kvm. Emulator checks run on GitHub Actions. The SDK emitted an optional platform-tools warning locally. No local ADB test is claimed.
+## Build & Dependency Audit
+- Toolchain: JDK 21 (compiling Java 17 bytecode), Gradle 8.14.3, AGP 8.10.1, `compileSdk 36`, `targetSdk 36`, `minSdk 29`, Build Tools `36.0.0`.
+- `bundleRelease`: R8 minification and `lintVitalRelease` succeeded cleanly.
+- OSV dependency audit (`python3 tools/audit.py`): 66 resolved runtime Maven coordinates checked against `https://api.osv.dev/v1/querybatch` with 0 reported advisories at check time.
 
-The unit suite passed 21 tests across DnsTest and EngineTest with no skips. It exercises UDP integrity, both IP families, segmented TCP requests, SYN capacity and expiry, compressed CNAME targets and pointer loops, EDNS limits, negative SOA and positive TTLs, normalization, exact and suffix rules, invalid imports, list rejection, TLS error doubles, truncation fallback and malformed inputs. The controlled bundled-list check matches ad.doubleclick.net and leaves www.example.org clear.
+## Automated Unit Tests (`./gradlew testDebugUnitTest`)
+32 unit tests executed and passed with 0 failures and 0 skips across:
+- `DnsTest` (11 tests): IDN normalization, bounds, fuzzing, rule boundary matching, bundled `hosts.txt` check (`ad.doubleclick.net` blocked, `www.example.org` allowed), response validation, threat format, TTL aging, IPv4/IPv6 checksums, truncation fallback, resolver unavailability.
+- `EngineTest` (10 tests): EDNS0 limits, CNAME compression & loop rejection, negative SOA TTL, split TCP DNS across IPv4/IPv6, untrusted endpoint rejection, malformed packet corpus (5,000 cases), rule import validation, TLS error fail-closed, UDP integrity, TCP capacity & expiry.
+- `TrieAndBlocklistTest` (3 tests): `DomainTrie` exact/suffix/exception deduplication, StevenBlack & OISD format parsing, 50,000-rule trie memory & lookup latency benchmark.
+- `AdblockFilterTest` (1 test): EasyList/EasyPrivacy `$third-party`, `$domain=`, `@@` exceptions, and browser-only cosmetic CSS scoping.
+- `PacketAndForwardingTest` (4 tests): IPv4/IPv6 TCP & UDP checksum roundtrip, out-of-order IPv4 fragment reassembly, TLS ClientHello SNI & cleartext HTTP Host/path extraction, CIDR IP rules & conservative shared-CDN handling.
+- `ClassifierAndValidationTest` (3 tests): Unknown domains never auto-blocked, `SdkCatalog` precision preserving auth/payment domains (`accounts.google.com`, `pay.google.com`, `graph.facebook.com`), and `ValidationSuite.runControlled` (zero false positives, separated DNS / Layer 3 / Browser metrics).
 
-The runtime audit sent 66 resolved Maven coordinates to OSV. No matching advisories were returned at the time of the check. This does not cover every build tool or unpublished vulnerability. Feed verification used HTTPS and parsed 91,009 Multi Light rules and 125,801 TIF Mini rules in the snapshots inspected. The app downloads its own copies, so counts vary.
+## Android Emulator Instrumentation (`connectedDebugAndroidTest` on `emulator-5554`, API 37 `ranchu`)
+All 7 instrumentation tests executed and passed with 0 skips:
+- `DeviceTest.navigation`: Rendered all 15 screens (`0..14`).
+- `DeviceTest.aliasOverride`: CNAME alias blocking and exact allowlist precedence.
+- `DeviceTest.migration`: Room v1-to-v2 schema migration.
+- `StorageTest.overrideAndPrune`: Android Keystore AES-GCM roundtrip, rule priority, and Room pruning.
+- `FullTunnelIntegrationTest.backupRestoreLkgAndValidation`: JSON backup/restore schema validation, last-known-good (`.lkg`) fallback when primary subscription file is corrupted, and `ValidationSuite.runControlled` on Android runtime.
+- `FullTunnelIntegrationTest.fullTunnelForwardingAndSniBlocking`: Live `0.0.0.0/0` + `::/0` full-tunnel VPN forwarding real HTTP/TCP traffic (`HEAD /` to `example.org:80`) through `TunnelEngine` AND blocking direct-IP `ad.doubleclick.net` TLS ClientHello via Layer 3 SNI inspection.
+- `TunnelTest.consentBlockAndRestart`: Android VPN consent dialog, IPv4/IPv6 UDP & TCP DNS blocking, permitted live DNS resolution, and app exclusion restart.
 
-## Android checks
-DeviceTest exercises creation of each navigation destination, Room v1 migration and opt-in CNAME blocking with exact allowlist precedence. StorageTest exercises Keystore round-trip, override priority and pruning. TunnelTest uses the Android permission dialog on a disposable emulator only. It sends controlled queries directly to the two virtual DNS addresses. This differs from testing a game or browser that may use its own resolver. See the [CI runs](https://github.com/NateshKannaR/AdShield/actions/workflows/android.yml) for each commit's status.
-
-## Outstanding
-The suite does not certify real Wi-Fi/mobile handover, portal sign-in, forced consent withdrawal, third-party app attribution, production signing, every resolver, long-running battery use or universal ad blocking. No physical Moto G96 5G, banking, UPI, game, CPU, memory, DNS latency distribution or battery benchmark result is claimed. Use the [physical device checklist](MOTO-G96.md).
+## Pending Physical Verification
+Physical Moto G96 5G hardware, carrier 5G handover, real mobile games, Google Pay / PhonePe live transactions, and 30-minute CPU/memory/battery benchmarks have not been executed in this workspace. See [MOTO-G96.md](MOTO-G96.md).

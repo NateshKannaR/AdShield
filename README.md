@@ -1,75 +1,64 @@
-# BenX AdShield 2.0
+# BenX AdShield 3.0
 
-A native Java DNS privacy app for Android 10 and later. This is a test build. It uses Android VPN consent without root, Shizuku, an unlocked bootloader or installing certificates.
+A native Java, privacy-first, system-wide Android advertisement and tracker blocking engine for Android 10 (API 29) and later. Built on Android `VpnService` without root, bootloader unlocking, Shizuku, HTTPS MITM certificates, or app modification.
 
-[Debug APK](downloads/BenX-AdShield-debug.apk) · [Unsigned AAB](downloads/BenX-AdShield-release-unsigned.aab) · [SHA-256](downloads/SHA256SUMS) · [Moto G96 test plan](MOTO-G96.md) · [Privacy](PRIVACY.md) · [Notices](NOTICES.md)
+[Debug APK](downloads/BenX-AdShield-debug.apk) · [Unsigned AAB](downloads/BenX-AdShield-release-unsigned.aab) · [SHA-256](downloads/SHA256SUMS) · [Moto G96 5G Test Plan](MOTO-G96.md) · [Validation Results](VALIDATION.md) · [Privacy Policy](PRIVACY.md) · [Third-Party Notices](NOTICES.md)
+
+## What is new in 3.0
+
+- **Full-Network Local VPN Forwarding (`TunnelEngine` + `IpPacket`)**: Pure-Java NIO IPv4 & IPv6 TCP/UDP forwarding engine with IPv4 fragment reassembly, TCP 3-way handshake, out-of-order segment buffering, exponential RTO retransmission, receive-window flow control, UDP NAT, protected loop-free upstream sockets, configurable LAN bypass, and DNS-only fallback mode.
+- **5-Layer Filtering Architecture**:
+  - **Layer 1 (DNS)**: Exact (`=`), suffix, CNAME alias inspection, DoH & DoT with fallback, primary/secondary provider fallback, port 53 interception, and EDNS/TTL caching.
+  - **Layer 2 (Endpoint Intelligence)**: Maintained multi-source `DomainTrie` with deduplication and provenance.
+  - **Layer 3 (Connection-Level)**: Passive, non-decrypting TLS ClientHello SNI & cleartext HTTP Host inspection, conservative DNS-to-IP shared-CDN handling, user IP/CIDR rules, and optional port-853 DoT bypass guard. Unknown destinations are never auto-blocked.
+  - **Layer 4 (Protected Private Browser)**: WebView with EasyList/EasyPrivacy network filtering, browser-scoped CSS cosmetic hiding, popup suppression, third-party cookie blocking, per-site exceptions, and session wipe on exit.
+  - **Layer 5 (SDK Catalog)**: Categorized Google Ads, Unity Ads, AppLovin, Meta Ads, InMobi, IronSource, Adjust, AppsFlyer, and telemetry toggles without breaking authentication or payments.
+- **Blocklist Aggregation Studio**: AdAway, OISD Small, HaGeZi Multi Light, StevenBlack Unified, HaGeZi Multi Pro, HaGeZi TIF Mini, EasyList, EasyPrivacy, plus validated custom HTTPS subscriptions with atomic updates and last-known-good (`.lkg`) snapshots.
+- **4 Protection Modes**: `Balanced`, `Aggressive`, `Maximum Protection` (with breakage warning), and `Custom`, with one-tap switching and `Restore previous`.
+- **Explainable Classifier & Per-App Firewall**: Uses Android `ConnectivityManager.getConnectionOwnerUid` (API 29+) when available, displays unattributed system connections honestly, and supports `Protected`, `Excluded`, `Block Internet`, `Block Wi-Fi`, and `Block Mobile` policies.
+- **BenX Safe Pay Mode**: Detects installed UPI/banking apps, enables one-tap exclusions and timed Safe Pay pauses with automatic restoration — without touching Play Integrity or banking security checks.
+- **Live 3D Network Radar & OLED UI**: Interactive 3D digital twin (`BattlefieldView`) with yaw/pitch rotation, zoom, node inspection, filters, timeline replay, 2D eco mode, Quick Settings tile, home-screen widget, and full JSON backup/restore.
 
 ## Install and try
 
-1. Verify the download against SHA256SUMS. From a checkout, run `sha256sum -c downloads/SHA256SUMS`. Keep Play Protect enabled. Install through the Android package installer or use `adb install -r downloads/BenX-AdShield-debug.apk` on an authorized device. Other debug builds may have different keys. Export your block rules before uninstalling a differently signed build.
-2. Read the disclosure and tap Start VPN. Android requests consent and may replace another VPN. Confirm the status, provider and failure count. Only one VPN can be active. The notification opens controls.
-3. In Domain rules, check ad.doubleclick.net and example.org. Test using a browser that follows Android DNS. Cached answers can persist. First-party ads, YouTube video ads, embedded media, hardcoded IPs and app-level encrypted DNS can bypass domain blocking.
-4. To investigate a broken service enable local history, reproduce the problem, then open Smart Recovery. Check the source and exact hostname. Try a short pause first. A ten-minute exception overrides even alias filtering. Do not trust a domain based on volume alone. Manual single-rule edits can be undone in reverse order. Bulk merges are outside the undo stack.
-5. For a sensitive app, select its exclusion and restart protection. The app keeps internet access and bypasses the VPN. No integrity or banking checks are modified. If a portal, lockdown policy or network issue prevents resolution, stop the VPN and sign in or diagnose the underlying link. Check Private DNS and browser DNS settings. No automatic downgrade to plaintext is provided.
+1. Verify checksums before installing: `sha256sum -c downloads/SHA256SUMS`.
+2. Keep Google Play Protect enabled. Install via Android package installer or `adb install -r downloads/BenX-AdShield-debug.apk`.
+3. Read the disclosure and tap **Start Shield 3.0**. Grant Android VPN consent.
+4. Select **Balanced** (default), **Aggressive**, **Maximum Protection**, or **Custom** in **Profiles & Rules** or **Blocklist Studio**, and refresh enabled lists.
+5. For banking/UPI apps (Google Pay, PhonePe, Paytm, BHIM, bank apps), open **App Firewall** to exclude them or use **Safe Pay 5m** for a timed pause.
 
-## Release notes
-
-This upgrade preserves the original namespace, VPN routes, scheduled maintenance, browser, preferences and Keystore alias. Room migrates v1 to v2 by adding encrypted rule details. Old rows retain their outcome without inferred attribution.
-
-- Balanced uses AdAway and SDK categories with optional TIF Mini. Strict also enables HaGeZi Light, TIF and CNAME checks. Custom exposes individual switches. Refresh after enabling a source. Until successful download, an enabled feed can have zero loaded entries.
-- Custom rules support exact names prefixed with = and suffix matches at label boundaries. Settings imports plain names, loopback hosts mappings and simple ||domain^ blocks from a text document. Limits are 256 KiB and 5,000 unique rules. Unsupported syntax rejects the import. Export covers custom blocks only.
-- Activity Explorer searches the newest 150 saved outcomes. Network Radar renders up to 30 distinct destinations from that window. Its scrubber moves by event, including across sessions. Particles represent observations, not packet volumes. The week summary counts retained events only. No geographic or app identity inference.
-- Cloudflare is the default. Quad9, Google and AdGuard use their own endpoints. Presets retry between DoH and DoT at the same provider. Custom HTTPS POST accepts no credentials, query string or fragment. Probes request example.org.
-- The optional WebView blocks filtered resource hosts, suppresses new windows and disables cookies. Site scripting is off by default. Opting in also enables CSS hiding of common ad elements. Redirects, site policies and WebView limitations can interfere. Browser exceptions are session-only and cannot override VPN blocks.
-
-## Data flow
+## Architecture
 
 ```mermaid
 flowchart LR
-    Client[Android DNS] --> Tun[VPN DNS routes]
-    Tun --> UDP
-    Tun --> TCP[Short TCP DNS flow]
-    UDP --> Parse[Wire validation]
-    TCP --> Parse
-    Parse --> Policy
-    Policy -->|blocked| NX[NXDOMAIN]
-    Policy -->|permitted| Cache
-    Cache -->|miss| Up[Network-bound DoH or protected DoT]
-    Up --> Verify[Response checks and optional CNAME policy]
-    Cache -->|hit| Verify
-    Verify --> Return[Checksummed reply]
-    NX --> Return
-    Return --> Tun
-    Lists[WorkManager and atomic files] --> Policy
-    Return -. optional .-> Room[Keystore and Room] --> Radar
+    Apps[Device Apps & Browsers] --> Tun[VpnService TUN 0.0.0.0/0 & ::/0]
+    Tun --> Parse[IpPacket IPv4/IPv6 + Fragment Reassembly]
+    Parse -->|Port 53 DNS| DnsFilter[Layer 1/2/5 DNS & CNAME Engine]
+    DnsFilter -->|Blocked| NX[NXDOMAIN]
+    DnsFilter -->|Permitted| UpDns[Protected DoH / DoT + Fallback]
+    UpDns --> IpMap[DnsIpMap Shared-IP Tracker]
+    Parse -->|TCP/UDP| L3[Layer 3 App Firewall + IP Rules + SNI/HTTP Inspect]
+    L3 -->|Blocked| RST[RST / Drop + Explain Reason]
+    L3 -->|Permitted| Proxy[Protected NIO SocketChannel / DatagramChannel]
+    Proxy --> Tun
+    NX --> Tun
 ```
 
-Only 192.0.2.2/32 and fd42:be::2/128 enter the tunnel. Six workers share a queue of 96 requests. Up to 64 partial TCP queries expire on subsequent traffic after 15 seconds. Each connection serves one query. The local TCP adapter assumes ordered delivery and does not implement retransmission, general congestion control or pipelining. UDP respects EDNS limits to 4 KiB and sets TC for larger replies. Query length is limited to 4 KiB. Unsupported input is counted in Smart Recovery.
+## Compatibility & limitations
 
-The 256-entry resolver cache separates providers, transport preferences and networks. Positive TTLs and negative SOA lifetimes limit reuse to at most five minutes. Network changes clear the cache. DNS service failures return SERVFAIL. The upstream counter measures forwarded responses including DNS error codes. Local rules apply before cache lookup. Precedence is temporary exception, allowlist, custom block, threats, tracker and ad categories, AdAway, then Light. The SDK categories are curated and incomplete. List matches retain source and matched domain. Only aliases reachable from the question are inspected. Format validation and HTTPS cannot guarantee source accuracy.
-
-## Support matrix
-
-| Area | Supported | Limits |
+| Area | Supported | Unavoidable Limitations |
 |---|---|---|
-| VPN | IPv4 and IPv6 DNS over UDP and short TCP | No general TCP/UDP relay, IP fragments, IPv4 options or IPv6 extension headers |
-| Apps | Launcher-visible apps, search, alphabetical order, exclusion filter | No complete internet, background, Wi-Fi or mobile firewall. No per-app attribution |
-| Network | Handover callbacks, portal indication, encrypted fallback | No guaranteed IPv6-only upstream connectivity or automatic portal login |
-| Sources | AdAway, HaGeZi Light and TIF Mini, local custom blocks | No arbitrary remote subscriptions, full Adblock syntax or public suffix validation |
-| Recovery | Exact exception, source inspection, manual rule undo | No automatic exemptions or confirmed causal attribution |
-| Visualization | Canvas perspective, zoom, rotate, playback, static mode | Retained recent events only |
-| Device | API 29 minimum, API 36 target | Moto G96 and real banking, gaming and carrier testing pending |
+| Network | IPv4 & IPv6 TCP/UDP forwarding, IPv4 fragment reassembly, DNS over UDP/TCP | ICMP/non-TCP/UDP protocols are not proxied; IPv6 non-atomic fragments are dropped |
+| Ad Blocking | DNS, CNAME, TLS SNI, cleartext HTTP, SDK endpoints, EasyList/EasyPrivacy in Private Browser | Cannot remove encrypted first-party ads (e.g. YouTube video streams) or server-side injected ads without breaking HTTPS privacy |
+| Cosmetic Hiding | CSS element hiding inside BenX's Private Browser | Does not modify or hide UI placeholders inside unrelated third-party Android apps |
+| Attribution | `getConnectionOwnerUid` on Android 10+ | System `netd` DNS lookups and OS-unattributed sockets display honestly as `Unattributed / System` |
+| Banking | User exclusions & timed Safe Pay pause | No Play Integrity bypass; physical Moto G96 5G & banking verification remains pending |
+| SDK | API 29 minimum, API 36 target | Release `.aab` requires private keystore signing prior to store distribution |
 
-## Build
-
-Use Android Studio or JDK 17, SDK 36 and Build Tools 36.0.0.
+## Build and verify
 
 ```sh
 ./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest bundleRelease runtimeInventory
 python3 tools/audit.py
-./gradlew connectedDebugAndroidTest
+./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.disposable=true
 ```
-
-The release bundle under app/build/outputs/bundle/release requires private signing for distribution. No signing material is in the repository. CI checks OSV for the resolved release runtime coordinates. A clean scan only reflects advisories indexed at that time. Hosted Android 14 emulator tests additionally enable the disposable test argument, reserved for CI emulators.
-
-See [validation notes](VALIDATION.md) for results and pending work.

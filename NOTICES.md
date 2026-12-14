@@ -1,9 +1,13 @@
-# Third-party notices
-- [AdAway default hosts](https://adaway.org/hosts.txt), Kicelo, Dominik Schuermann and [contributors](https://github.com/AdAway/adaway.github.io/commits/master/hosts.txt), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Bundled with original header. Domains are normalized, deduplicated and matched by suffix in memory. [Report a list issue](https://github.com/AdAway/adaway.github.io/issues).
-- [HaGeZi TIF Mini](https://github.com/hagezi/dns-blocklists), [GPLv3](https://github.com/hagezi/dns-blocklists/blob/main/LICENSE). Optional runtime download from [upstream](https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/tif.mini.txt). No feed snapshot included in the APK.
-- AndroidX Room and WorkManager, Material Components for Android, Gradle wrapper, Android desugaring libraries and Kotlin runtime use the [Apache 2.0 license](https://www.apache.org/licenses/LICENSE-2.0). JUnit 4 is a test dependency under [EPL 1.0](https://www.eclipse.org/legal/epl-v10.html).
-- AdAway's application was a functional reference. This project does not include its application source.
+# Third-Party Notices & Attributions
 
-## 2.0 updates
-- [HaGeZi Multi Light](https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/light.txt) and [TIF Mini](https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/tif.mini.txt) are optional runtime subscriptions under [GPLv3](https://github.com/hagezi/dns-blocklists/blob/main/LICENSE). The app reads domain-oriented Adblock rules. No HaGeZi snapshot is packaged. The publisher maintains [source and issue information](https://github.com/hagezi/dns-blocklists).
-- Android platform tools, GitHub Actions runners and OSV are development services. No OSV client runs on the device. The audit submits public dependency coordinates only.
+## Filter Lists & Subscriptions (Runtime Downloads / Bundled Fallback)
+- **AdAway Default Hosts** ([adaway.org/hosts.txt](https://adaway.org/hosts.txt)): Kicelo, Dominik Schuermann, and contributors, licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Bundled fallback snapshot in `app/src/main/assets/hosts.txt`.
+- **StevenBlack Unified Hosts** ([github.com/StevenBlack/hosts](https://github.com/StevenBlack/hosts)): Steven Black and contributors, licensed under the [MIT License](https://github.com/StevenBlack/hosts/blob/master/license.txt). Optional runtime download.
+- **OISD Small** ([oisd.nl](https://oisd.nl)): Stephan van Ruth, optional runtime download (`https://small.oisd.nl/`).
+- **HaGeZi DNS Blocklists (Multi Light, Multi Pro, TIF Mini)** ([github.com/hagezi/dns-blocklists](https://github.com/hagezi/dns-blocklists)): Gerd Zipfel (HaGeZi), licensed under [GPLv3](https://github.com/hagezi/dns-blocklists/blob/main/LICENSE). Optional runtime downloads; no snapshot bundled in APK.
+- **EasyList & EasyPrivacy** ([easylist.to](https://easylist.to)): EasyList contributors, dual-licensed under [GPLv3](https://www.gnu.org/licenses/gpl-3.0.txt) and [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Optional runtime downloads used strictly for Layer 4 Private Browser filtering.
+
+## Software Libraries & Tooling
+- **AndroidX Room & WorkManager**, **Material Components for Android**, **Gradle Wrapper**, and **Android Core Library Desugaring**: [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+- **JUnit 4** (`testImplementation`): [Eclipse Public License 1.0](https://www.eclipse.org/legal/epl-v10.html).
+- **OSV API** (`tools/audit.py`): Development-only vulnerability scan of public Maven coordinates. Not included in the Android APK.

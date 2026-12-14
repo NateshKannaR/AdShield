@@ -15,6 +15,9 @@ record Policy(String result, String source, String rule) {
 
   static final Map<String, Long> temporary = new java.util.concurrent.ConcurrentHashMap<>();
 
+  static final List<String> MODES =
+      List.of("Balanced", "Aggressive", "Maximum Protection", "Custom");
+
   static boolean temporary(String h) {
     Long end = temporary.get(h);
     if (end == null) return false;
@@ -33,25 +36,115 @@ record Policy(String result, String source, String rule) {
     }
   }
 
+  static String canonicalMode(SharedPreferences p) {
+    String mode = p == null ? "Balanced" : p.getString("mode", "Balanced");
+    if ("Strict".equals(mode)) return "Aggressive";
+    return mode;
+  }
+
+  static void snapshotPrevious(SharedPreferences p) {
+    if (p == null) return;
+    SharedPreferences.Editor e = p.edit();
+    e.putString("prev_mode", p.getString("mode", "Balanced"));
+    for (String k :
+        List.of(
+            "away",
+            "oisd_small",
+            "light",
+            "stevenblack",
+            "pro",
+            "threats",
+            "ads",
+            "trackers",
+            "telemetry",
+            "cname",
+            "sni_inspect",
+            "block_bypass_dns",
+            "easylist",
+            "easyprivacy",
+            "strict_http_path")) {
+      if (p.contains(k)) e.putBoolean("prev_" + k, p.getBoolean(k, false));
+    }
+    e.apply();
+  }
+
+  static boolean hasPreviousSnapshot(SharedPreferences p) {
+    return p != null && p.contains("prev_mode");
+  }
+
+  static void restorePrevious(SharedPreferences p) {
+    if (!hasPreviousSnapshot(p)) return;
+    SharedPreferences.Editor e = p.edit();
+    e.putString("mode", p.getString("prev_mode", "Balanced"));
+    for (String k :
+        List.of(
+            "away",
+            "oisd_small",
+            "light",
+            "stevenblack",
+            "pro",
+            "threats",
+            "ads",
+            "trackers",
+            "telemetry",
+            "cname",
+            "sni_inspect",
+            "block_bypass_dns",
+            "easylist",
+            "easyprivacy",
+            "strict_http_path")) {
+      if (p.contains("prev_" + k)) e.putBoolean(k, p.getBoolean("prev_" + k, false));
+    }
+    e.apply();
+  }
+
   static boolean enabled(SharedPreferences p, String key) {
+    if (p == null) return defaultForBalanced(key);
     String mode = p.getString("mode", "Balanced");
-    if (mode.equals("Custom"))
-      return p.getBoolean(
-          key, !key.equals("light") && !key.equals("threats") && !key.equals("cname"));
-    return mode.equals("Strict")
-        || (!key.equals("light")
-            && !key.equals("cname")
-            && (!key.equals("threats") || p.getBoolean("threats", false)));
+    if (mode.equals("Custom")) {
+      return p.getBoolean(key, defaultForBalanced(key));
+    }
+    if (mode.equals("Maximum Protection") || mode.equals("Maximum")) {
+      return true;
+    }
+    if (mode.equals("Aggressive") || mode.equals("Strict")) {
+      return !key.equals("telemetry")
+          && !key.equals("block_bypass_dns")
+          && !key.equals("strict_http_path");
+    }
+    // Balanced
+    if (key.equals("threats")) return p.getBoolean("threats", false);
+    return defaultForBalanced(key);
+  }
+
+  private static boolean defaultForBalanced(String key) {
+    return switch (key) {
+      case "away", "oisd_small", "ads", "trackers", "sni_inspect", "browser_filter" -> true;
+      default -> false;
+    };
   }
 
   static Policy decide(SharedPreferences p, String h) {
     if (temporary(h)) return new Policy("Allowed", "Temporary exception", h);
-    String r = match(p.getStringSet("allow", Set.of()), h);
+    Set<String> allow = p == null ? Set.of() : p.getStringSet("allow", Set.of());
+    String r = match(allow, h);
     if (r != null) return new Policy("Allowed", "Allowlist", r);
-    r = match(p.getStringSet("deny", Set.of()), h);
+    Set<String> deny = p == null ? Set.of() : p.getStringSet("deny", Set.of());
+    r = match(deny, h);
     if (r != null) return new Policy("Custom", "User block", r);
     if (enabled(p, "threats") && (r = match(Threats.hosts, h)) != null)
       return new Policy("Threat", "HaGeZi TIF Mini", r);
+
+    SdkCatalog.SdkMatch sdk = SdkCatalog.match(p, h);
+    if (sdk != null) {
+      String res =
+          switch (sdk.vendor().kind()) {
+            case AD -> "Ad";
+            case TRACKER, TELEMETRY -> "Tracker";
+          };
+      return new Policy(res, sdk.vendor().name(), sdk.domain());
+    }
+
     if (enabled(p, "trackers") && (r = match(Lists.trackers, h)) != null)
       return new Policy("Tracker", "Tracking services", r);
     if (enabled(p, "ads") && (r = match(Lists.ads, h)) != null)
@@ -60,6 +153,15 @@ record Policy(String result, String source, String rule) {
       return new Policy("Hosts", "AdAway", r);
     if (enabled(p, "light") && (r = match(Threats.light, h)) != null)
       return new Policy("Hosts", "HaGeZi Light", r);
+
+    DomainTrie.Match subMatch = SubscriptionManager.matchDns(p, h);
+    if (subMatch != null) {
+      if (subMatch.exception()) {
+        return new Policy("Allowed", subMatch.primarySource() + " exception", subMatch.rule());
+      }
+      return new Policy("Hosts", subMatch.primarySource(), subMatch.rule());
+    }
+
     return new Policy("Allowed", "No matching block", "");
   }
 
