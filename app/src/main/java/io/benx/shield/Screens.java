@@ -247,7 +247,8 @@ final class Screens {
       String[][] keys = {
         {"cname", "Inspect CNAME alias chains"},
         {"sni_inspect", "Layer 3 passive TLS SNI & HTTP Host inspection"},
-        {"block_bypass_dns", "Block port 853 DoT bypass attempts"},
+        {"block_quic", "Block UDP/443 QUIC so browsers/apps fall back to TCP SNI inspection"},
+        {"block_bypass_dns", "Block port 853 DoT & public DoH bypass IPs"},
         {"strict_http_path", "Block cleartext ad endpoint paths (/pagead/, /vast)"},
         {"telemetry", "Block OEM & browser telemetry endpoints"},
         {"browser_filter", "Layer 4 Browser network & cosmetic filtering"}

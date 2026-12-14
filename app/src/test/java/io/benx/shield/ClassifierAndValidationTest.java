@@ -29,10 +29,20 @@ public class ClassifierAndValidationTest {
     assertNotNull(SdkCatalog.match(null, "an.facebook.com"));
     assertNotNull(SdkCatalog.match(null, "app.adjust.com"));
     assertNotNull(SdkCatalog.match(null, "launches.appsflyer.com"));
-    // Authentication, payments, and core services must NOT be matched as ads
+    assertNotNull(SdkCatalog.match(null, "imasdk.googleapis.com"));
+    assertNotNull(SdkCatalog.match(null, "ads.youtube.com"));
+    assertNotNull(SdkCatalog.match(null, "adeventtracker.spotify.com"));
+    assertNotNull(SdkCatalog.match(null, "adnxs.com"));
+    assertNotNull(SdkCatalog.match(null, "moatads.com"));
+    // Authentication, payments, and streaming media playback endpoints must NOT be matched as ads
     assertNull(SdkCatalog.match(null, "accounts.google.com"));
     assertNull(SdkCatalog.match(null, "pay.google.com"));
     assertNull(SdkCatalog.match(null, "graph.facebook.com"));
+    assertNull(SdkCatalog.match(null, "rr1---sn-abc.googlevideo.com"));
+    assertNull(SdkCatalog.match(null, "youtubei.googleapis.com"));
+    assertNull(SdkCatalog.match(null, "api.hotstar.com"));
+    assertNull(SdkCatalog.match(null, "spclient.wg.spotify.com"));
+    assertNull(SdkCatalog.match(null, "audio-fa.scdn.co"));
   }
 
   @Test

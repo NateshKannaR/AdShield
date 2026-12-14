@@ -205,6 +205,16 @@ public class Guard extends VpnService {
     try {
       Lists.load(this);
       SharedPreferences prefs = Lists.prefs(this);
+      if (prefs.getLong("oisd_smallUpdated", 0) == 0 && prefs.getLong("awayUpdated", 0) == 0) {
+        try {
+          androidx.work.WorkManager.getInstance(this)
+              .enqueueUniqueWork(
+                  "initial_sync",
+                  androidx.work.ExistingWorkPolicy.KEEP,
+                  new androidx.work.OneTimeWorkRequest.Builder(Lists.class).build());
+        } catch (Exception ignored) {
+        }
+      }
       boolean fullTunnel = prefs.getBoolean("full_tunnel", true);
       boolean bypassLan = prefs.getBoolean("bypass_lan", true);
       boolean includeOnly = prefs.getBoolean("include_only", false);
@@ -266,6 +276,7 @@ public class Guard extends VpnService {
                 blocked,
                 ConnectionPolicy.connBlocked,
                 ConnectionPolicy.sniBlocked,
+                ConnectionPolicy.quicBlocked,
                 ConnectionPolicy.firewallBlocked,
                 ConnectionPolicy.sharedIpAllowed,
                 TunnelEngine.packetsIn,

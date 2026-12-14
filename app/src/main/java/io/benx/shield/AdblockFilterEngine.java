@@ -82,7 +82,14 @@ final class AdblockFilterEngine {
           "[data-ad-client]",
           ".sponsored-post",
           ".taboola-widget",
-          ".OUTBRAIN");
+          ".OUTBRAIN",
+          "ytd-ad-slot-renderer",
+          "ytm-promoted-sparkles-web-renderer",
+          "ytm-companion-slot-renderer",
+          "ytd-display-ad-renderer",
+          "ytd-promoted-video-renderer",
+          ".ytp-ad-module",
+          ".ytp-ad-overlay-container");
 
   static boolean matchesAnyDomain(Set<String> domains, String host) {
     String cur = host;

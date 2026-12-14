@@ -69,6 +69,9 @@ final class BrowserView {
     shieldStatus.setPadding(0, main.dp(6), 0, main.dp(6));
     root.addView(shieldStatus);
 
+    final CheckBox jsBox = new CheckBox(main);
+    HorizontalScrollView controlsScroll = new HorizontalScrollView(main);
+    controlsScroll.setHorizontalScrollBarEnabled(false);
     LinearLayout controls = new LinearLayout(main);
     controls.setOrientation(LinearLayout.HORIZONTAL);
     controls.addView(
@@ -99,13 +102,26 @@ final class BrowserView {
     controls.addView(
         UiTheme.actionButton(
             main,
+            "YT Web",
+            UiTheme.SURFACE_ELEVATED,
+            UiTheme.EMERALD,
+            () -> {
+              urlInput.setText("https://m.youtube.com");
+              if (!scriptsEnabled) {
+                jsBox.setChecked(true);
+              }
+              loadEntered("https://m.youtube.com");
+            }));
+    controls.addView(
+        UiTheme.actionButton(
+            main,
             "Wipe",
             UiTheme.SURFACE_ELEVATED,
             UiTheme.AD_RED,
             () -> main.show(7)));
-    root.addView(controls);
+    controlsScroll.addView(controls);
+    root.addView(controlsScroll);
 
-    CheckBox jsBox = new CheckBox(main);
     jsBox.setText("Enable JavaScript & cosmetic element hiding for this session");
     jsBox.setTextColor(UiTheme.TEXT_PRIMARY);
     jsBox.setMinHeight(main.dp(48));

@@ -64,7 +64,7 @@ public class FullTunnelIntegrationTest {
         "true".equals(InstrumentationRegistry.getArguments().getString("disposable")));
     var runner = InstrumentationRegistry.getInstrumentation();
     Context context = runner.getTargetContext();
-    Lists.prefs(context).edit().putBoolean("full_tunnel", true).commit();
+    Lists.prefs(context).edit().putString("mode", "Balanced").putBoolean("full_tunnel", true).commit();
     Main main =
         (Main)
             runner.startActivitySync(

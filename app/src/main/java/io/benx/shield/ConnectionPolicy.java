@@ -21,8 +21,24 @@ final class ConnectionPolicy {
 
   static final AtomicLong connBlocked = new AtomicLong();
   static final AtomicLong sniBlocked = new AtomicLong();
+  static final AtomicLong quicBlocked = new AtomicLong();
   static final AtomicLong firewallBlocked = new AtomicLong();
   static final AtomicLong sharedIpAllowed = new AtomicLong();
+
+  private static final java.util.Set<String> PUBLIC_DOH_IPS =
+      java.util.Set.of(
+          "8.8.8.8",
+          "8.8.4.4",
+          "1.1.1.1",
+          "1.0.0.1",
+          "9.9.9.9",
+          "149.112.112.112",
+          "94.140.14.14",
+          "94.140.15.15",
+          "2001:4860:4860::8888",
+          "2001:4860:4860::8844",
+          "2606:4700:4700::1111",
+          "2606:4700:4700::1001");
 
   static Decision evaluateFlowStart(
       SharedPreferences prefs,
@@ -74,18 +90,34 @@ final class ConnectionPolicy {
       }
     }
 
-    // 3. Optional DoT (853) / bypass prevention in Maximum/Custom mode
-    if (dstPort == 853
-        && ipProto == IpPacket.PROTO_TCP
+    // 3. Optional DoT (853) / public DoH IP bypass prevention & QUIC (UDP/443) fallback to TCP SNI
+    if (prefs != null && Policy.enabled(prefs, "block_bypass_dns")) {
+      boolean isDot = dstPort == 853 && ipProto == IpPacket.PROTO_TCP;
+      boolean isPublicDoh = dstPort == 443 && PUBLIC_DOH_IPS.contains(dstIpStr);
+      if (isDot || isPublicDoh) {
+        connBlocked.incrementAndGet();
+        return new Decision(
+            false,
+            "Bypass DNS",
+            "Layer 3 • DoH/DoT Guard",
+            "Blocked direct " + (isDot ? "DoT :853" : "DoH :443") + " bypass to " + dstIpStr,
+            dstIpStr + ":" + dstPort,
+            ClassifierEngine.Category.TRACKING);
+      }
+    }
+
+    if (dstPort == 443
+        && ipProto == IpPacket.PROTO_UDP
         && prefs != null
-        && Policy.enabled(prefs, "block_bypass_dns")) {
+        && Policy.enabled(prefs, "block_quic")) {
+      quicBlocked.incrementAndGet();
       connBlocked.incrementAndGet();
       return new Decision(
           false,
-          "Bypass DNS",
-          "Layer 3 • DoT Guard",
-          "Blocked port 853 DoT bypass so queries stay inside BenX DNS filter",
-          dstIpStr + ":853",
+          "QUIC Fallback",
+          "Layer 3 • QUIC Guard",
+          "Blocked UDP/443 QUIC so app falls back to TCP/443 TLS SNI inspection",
+          dstIpStr + ":443",
           ClassifierEngine.Category.TRACKING);
     }
 

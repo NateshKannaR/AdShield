@@ -59,6 +59,7 @@ record Policy(String result, String source, String rule) {
             "telemetry",
             "cname",
             "sni_inspect",
+            "block_quic",
             "block_bypass_dns",
             "easylist",
             "easyprivacy",
@@ -89,6 +90,7 @@ record Policy(String result, String source, String rule) {
             "telemetry",
             "cname",
             "sni_inspect",
+            "block_quic",
             "block_bypass_dns",
             "easylist",
             "easyprivacy",
@@ -108,9 +110,7 @@ record Policy(String result, String source, String rule) {
       return true;
     }
     if (mode.equals("Aggressive") || mode.equals("Strict")) {
-      return !key.equals("telemetry")
-          && !key.equals("block_bypass_dns")
-          && !key.equals("strict_http_path");
+      return !key.equals("telemetry") && !key.equals("strict_http_path");
     }
     // Balanced
     if (key.equals("threats")) return p.getBoolean("threats", false);

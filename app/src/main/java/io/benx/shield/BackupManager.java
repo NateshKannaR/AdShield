@@ -62,6 +62,7 @@ final class BackupManager {
             "telemetry",
             "cname",
             "sni_inspect",
+            "block_quic",
             "block_bypass_dns",
             "easylist",
             "easyprivacy",
