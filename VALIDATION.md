@@ -6,12 +6,12 @@
 - OSV dependency audit (`python3 tools/audit.py`): 66 resolved runtime Maven coordinates checked against `https://api.osv.dev/v1/querybatch` with 0 reported advisories at check time.
 
 ## Automated Unit Tests (`./gradlew testDebugUnitTest`)
-32 unit tests executed and passed with 0 failures and 0 skips across:
+34 unit tests executed and passed with 0 failures and 0 skips across:
 - `DnsTest` (11 tests): IDN normalization, bounds, fuzzing, rule boundary matching, bundled `hosts.txt` check (`ad.doubleclick.net` blocked, `www.example.org` allowed), response validation, threat format, TTL aging, IPv4/IPv6 checksums, truncation fallback, resolver unavailability.
 - `EngineTest` (10 tests): EDNS0 limits, CNAME compression & loop rejection, negative SOA TTL, split TCP DNS across IPv4/IPv6, untrusted endpoint rejection, malformed packet corpus (5,000 cases), rule import validation, TLS error fail-closed, UDP integrity, TCP capacity & expiry.
 - `TrieAndBlocklistTest` (3 tests): `DomainTrie` exact/suffix/exception deduplication, StevenBlack & OISD format parsing, 50,000-rule trie memory & lookup latency benchmark.
-- `AdblockFilterTest` (1 test): EasyList/EasyPrivacy `$third-party`, `$domain=`, `@@` exceptions, and browser-only cosmetic CSS scoping.
-- `PacketAndForwardingTest` (4 tests): IPv4/IPv6 TCP & UDP checksum roundtrip, out-of-order IPv4 fragment reassembly, TLS ClientHello SNI & cleartext HTTP Host/path extraction, CIDR IP rules & conservative shared-CDN handling.
+- `AdblockFilterTest` (2 tests): EasyList/EasyPrivacy `$third-party`, `$domain=`, `@@` exceptions, browser-only cosmetic CSS scoping, and atomic `clear()` resetting both rule lists and `DomainTrie`.
+- `PacketAndForwardingTest` (5 tests): IPv4/IPv6 TCP & UDP checksum roundtrip, out-of-order IPv4 fragment reassembly, TLS ClientHello SNI & cleartext HTTP Host/path extraction, CIDR IP rules & conservative shared-CDN handling, and Layer 3 Pause / Safe Pay window bypass.
 - `ClassifierAndValidationTest` (3 tests): Unknown domains never auto-blocked, `SdkCatalog` precision preserving auth/payment domains (`accounts.google.com`, `pay.google.com`, `graph.facebook.com`), and `ValidationSuite.runControlled` (zero false positives, separated DNS / Layer 3 / Browser metrics).
 
 ## Android Emulator Instrumentation (`connectedDebugAndroidTest` on `emulator-5554`, API 37 `ranchu`)

@@ -63,7 +63,7 @@ final class AdblockFilterEngine {
 
   private final List<NetworkRule> networkBlocks = new ArrayList<>();
   private final List<NetworkRule> networkAllows = new ArrayList<>();
-  private final DomainTrie domainTrie = new DomainTrie();
+  private DomainTrie domainTrie = new DomainTrie();
   private final List<CosmeticRule> cosmeticBlocks = new ArrayList<>();
   private final List<CosmeticRule> cosmeticAllows = new ArrayList<>();
   private int parsedNetworkCount;
@@ -104,6 +104,7 @@ final class AdblockFilterEngine {
   synchronized void clear() {
     networkBlocks.clear();
     networkAllows.clear();
+    domainTrie = new DomainTrie();
     cosmeticBlocks.clear();
     cosmeticAllows.clear();
     parsedNetworkCount = 0;
@@ -288,5 +289,9 @@ final class AdblockFilterEngine {
 
   synchronized int cosmeticRuleCount() {
     return parsedCosmeticCount + DEFAULT_COSMETIC_SELECTORS.size();
+  }
+
+  synchronized int parsedRuleCount() {
+    return parsedNetworkCount + parsedCosmeticCount;
   }
 }

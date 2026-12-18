@@ -106,4 +106,36 @@ public class PacketAndForwardingTest {
         DnsIpMap.Disposition.UNKNOWN,
         map.lookup("203.0.113.99", System.currentTimeMillis()).disposition());
   }
+
+  @Test
+  public void layer3FilteringRespectsPauseAndSafePayWindow() {
+    DnsIpMap map = new DnsIpMap();
+    map.record("ads.unity3d.com", List.of("198.51.100.44"), false, "Ad", 300);
+    byte[] adIp = {(byte) 198, 51, 100, 44};
+    byte[] hello = ValidationSuite.buildTlsClientHello("pagead2.googlesyndication.com");
+
+    ConnectionPolicy.pauseUntilOverrideForTest = 0;
+    try {
+      // Active: dedicated ad IP and ad TLS SNI are blocked
+      assertFalse(
+          ConnectionPolicy.evaluateFlowStart(
+                  null, null, "wifi", adIp, "198.51.100.44", 443, IpPacket.PROTO_TCP, map, List.of())
+              .permitted());
+      ConnectionPolicy.Decision sniDecision =
+          ConnectionPolicy.evaluatePayloadMetadata(null, hello, 0, hello.length, 443);
+      assertNotNull(sniDecision);
+      assertFalse(sniDecision.permitted());
+
+      // Paused / Safe Pay window: Layer 3 ad/SNI blocks are bypassed safely
+      ConnectionPolicy.pauseUntilOverrideForTest = 1;
+      ConnectionPolicy.Decision pausedFlow =
+          ConnectionPolicy.evaluateFlowStart(
+                  null, null, "wifi", adIp, "198.51.100.44", 443, IpPacket.PROTO_TCP, map, List.of());
+      assertTrue(pausedFlow.permitted());
+      assertEquals("Layer 3 • Paused", pausedFlow.layer());
+      assertNull(ConnectionPolicy.evaluatePayloadMetadata(null, hello, 0, hello.length, 443));
+    } finally {
+      ConnectionPolicy.pauseUntilOverrideForTest = 0;
+    }
+  }
 }

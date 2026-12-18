@@ -24,6 +24,18 @@ final class ConnectionPolicy {
   static final AtomicLong quicBlocked = new AtomicLong();
   static final AtomicLong firewallBlocked = new AtomicLong();
   static final AtomicLong sharedIpAllowed = new AtomicLong();
+  static volatile long pauseUntilOverrideForTest = 0;
+
+  static boolean isFilteringPaused() {
+    if (pauseUntilOverrideForTest > 0) return true;
+    long until = Guard.pause;
+    if (until <= 0) return false;
+    try {
+      return android.os.SystemClock.elapsedRealtime() < until;
+    } catch (Throwable ignored) {
+      return false;
+    }
+  }
 
   private static final java.util.Set<String> PUBLIC_DOH_IPS =
       java.util.Set.of(
@@ -88,6 +100,16 @@ final class ConnectionPolicy {
               ClassifierEngine.Category.ADVERTISING);
         }
       }
+    }
+
+    if (isFilteringPaused()) {
+      return new Decision(
+          true,
+          "Allowed",
+          "Layer 3 • Paused",
+          "Filtering temporarily paused — flow permitted",
+          dstIpStr + ":" + dstPort,
+          ClassifierEngine.Category.LEGITIMATE);
     }
 
     // 3. Optional DoT (853) / public DoH IP bypass prevention & QUIC (UDP/443) fallback to TCP SNI
@@ -161,6 +183,7 @@ final class ConnectionPolicy {
    */
   static Decision evaluatePayloadMetadata(
       SharedPreferences prefs, byte[] payload, int off, int len, int dstPort) {
+    if (isFilteringPaused()) return null;
     if (!Policy.enabled(prefs, "sni_inspect")) return null;
     String sni = ProtocolInspect.extractTlsSni(payload, off, len);
     if (sni != null) {

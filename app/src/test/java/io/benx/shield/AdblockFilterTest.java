@@ -61,4 +61,24 @@ public class AdblockFilterTest {
     assertFalse(trustedCss.contains(".sponsored-box"));
     assertFalse(trustedCss.contains(".global-ad-slot"));
   }
+
+  @Test
+  public void clearResetsDomainTrieAndRules() throws Exception {
+    AdblockFilterEngine engine = new AdblockFilterEngine();
+    engine.parseStream(
+        new ByteArrayInputStream("||ads.stale.example^\nnews.example##.stale-ad\n".getBytes(StandardCharsets.UTF_8)),
+        "EasyList",
+        100);
+    assertTrue(
+        engine.evaluateRequest("https://ads.stale.example/ad.js", "ads.stale.example", "news.example")
+            .blocked());
+    assertTrue(engine.cosmeticCssForHost("news.example").contains(".stale-ad"));
+
+    engine.clear();
+    assertFalse(
+        engine.evaluateRequest("https://ads.stale.example/ad.js", "ads.stale.example", "news.example")
+            .blocked());
+    assertFalse(engine.cosmeticCssForHost("news.example").contains(".stale-ad"));
+    assertEquals(0, engine.parsedRuleCount());
+  }
 }

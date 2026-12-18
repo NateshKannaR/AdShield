@@ -117,7 +117,7 @@ final class SubscriptionManager {
 
   static final Map<String, DomainTrie> tries = new ConcurrentHashMap<>();
   static final Map<String, Integer> counts = new ConcurrentHashMap<>();
-  static final AdblockFilterEngine browserEngine = new AdblockFilterEngine();
+  static volatile AdblockFilterEngine browserEngine = new AdblockFilterEngine();
   static volatile DomainTrie customSubscriptionsTrie = new DomainTrie();
   static volatile int customSubRuleCount;
   static volatile long lastBenchmarkNs;
@@ -136,9 +136,14 @@ final class SubscriptionManager {
   }
 
   static synchronized void loadAll(Context c) {
+    boolean hasBrowserLoaded = false;
     for (Feed f : FEEDS) {
       if (f.id.equals("away") || f.id.equals("light") || f.id.equals("threats")) continue;
-      if (tries.containsKey(f.id) || (f.browserOnly && counts.containsKey(f.id))) continue;
+      if (f.browserOnly) {
+        if (counts.containsKey(f.id)) hasBrowserLoaded = true;
+        continue;
+      }
+      if (tries.containsKey(f.id)) continue;
       boolean loaded = false;
       try {
         byte[] primary = Lists.read(feedFile(c, f.id).openRead(), MAX_FEED_BYTES);
@@ -156,6 +161,9 @@ final class SubscriptionManager {
           }
         }
       }
+    }
+    if (!hasBrowserLoaded || browserEngine.parsedRuleCount() == 0) {
+      rebuildBrowserEngine(c);
     }
     loadCustomSubscriptions(c);
   }
@@ -181,16 +189,37 @@ final class SubscriptionManager {
     byte[] data = downloadHttps(f.url, MAX_FEED_BYTES);
     applyFeedBytes(f, data);
     persistWithLkg(c, f.id, data);
+    if (f.browserOnly) {
+      rebuildBrowserEngine(c);
+    }
+  }
+
+  static synchronized void rebuildBrowserEngine(Context c) {
+    AdblockFilterEngine next = new AdblockFilterEngine();
+    for (Feed f : FEEDS) {
+      if (!f.browserOnly) continue;
+      byte[] data = readSavedOrLkg(c, f.id);
+      if (data == null || data.length == 0) continue;
+      try {
+        int before = next.parsedRuleCount();
+        next.parseStream(new ByteArrayInputStream(data), f.name, 65000);
+        int parsed = Math.max(0, next.parsedRuleCount() - before);
+        if (parsed > 0) counts.put(f.id, parsed);
+      } catch (Exception ignored) {
+      }
+    }
+    browserEngine = next;
   }
 
   static void applyFeedBytes(Feed f, byte[] data) throws IOException {
     if (f.browserOnly) {
-      int before = browserEngine.networkRuleCount() + browserEngine.cosmeticRuleCount();
-      browserEngine.parseStream(new ByteArrayInputStream(data), f.name, 65000);
-      int after = browserEngine.networkRuleCount() + browserEngine.cosmeticRuleCount();
-      int parsed = Math.max(0, after - before);
-      if (parsed == 0 && after < f.minEntries) throw new IOException("Insufficient browser rules");
-      counts.put(f.id, parsed > 0 ? parsed : after);
+      AdblockFilterEngine probe = new AdblockFilterEngine();
+      probe.parseStream(new ByteArrayInputStream(data), f.name, 65000);
+      int parsed = probe.parsedRuleCount();
+      if (parsed <= 0 && probe.networkRuleCount() < f.minEntries) {
+        throw new IOException("Insufficient browser rules");
+      }
+      counts.put(f.id, Math.max(parsed, probe.networkRuleCount()));
       return;
     }
     DomainTrie trie = parseDnsTrie(new ByteArrayInputStream(data), f);

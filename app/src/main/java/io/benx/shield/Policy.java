@@ -119,7 +119,14 @@ record Policy(String result, String source, String rule) {
 
   private static boolean defaultForBalanced(String key) {
     return switch (key) {
-      case "away", "oisd_small", "ads", "trackers", "sni_inspect", "browser_filter" -> true;
+      case "away",
+          "oisd_small",
+          "ads",
+          "trackers",
+          "sni_inspect",
+          "browser_filter",
+          "easylist",
+          "easyprivacy" -> true;
       default -> false;
     };
   }

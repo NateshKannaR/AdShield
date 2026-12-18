@@ -254,7 +254,8 @@ final class BrowserView {
       android.net.Uri u = android.net.Uri.parse(url);
       if (!"https".equals(u.getScheme()) || u.getUserInfo() != null) return true;
       String reqHost = Dns.normalize(u.getHost());
-      if (siteExceptions.contains(reqHost) || (pageHost != null && siteExceptions.contains(pageHost) && compatMode)) {
+      if (siteExceptions.contains(reqHost)
+          || (pageHost != null && siteExceptions.contains(pageHost))) {
         return false;
       }
       if (!Policy.decide(main.prefs, reqHost).permitted()) return true;

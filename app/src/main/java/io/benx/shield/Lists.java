@@ -145,7 +145,7 @@ public class Lists extends Worker {
       }
     }
     if (Policy.enabled(p, "easylist") || Policy.enabled(p, "easyprivacy")) {
-      // Rebuild browser engine cleanly when browser feeds update
+      SubscriptionManager.rebuildBrowserEngine(c);
     }
     return failed ? Result.failure() : Result.success();
   }
